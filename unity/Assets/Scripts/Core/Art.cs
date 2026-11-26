@@ -76,6 +76,8 @@ namespace GuiQin
         // 精灵表里走路循环的帧数、待机帧序号
         public static int WalkFrames(string key) { var sz = Size(key); return sz != null && sz.Length > 3 ? (int)sz[3] : 4; }
         public static int IdleFrame(string key) { var sz = Size(key); return sz != null && sz.Length > 3 ? (int)sz[3] : 1; }
+        // size[4]：视频步态的播放帧率（按时间播放）；没有就是 0，按走过的距离切帧
+        public static float WalkFps(string key) { var sz = Size(key); return sz != null && sz.Length > 4 ? sz[4] : 0f; }
 
         static Texture2D soft, fog, ring, white, ellipse;
 

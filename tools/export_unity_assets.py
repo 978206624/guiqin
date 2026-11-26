@@ -9,7 +9,7 @@ R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = R + '/unity/Assets/Resources/GuiQin'
 ART, DAT = OUT + '/Art', OUT + '/Data'
 os.makedirs(ART, exist_ok=True); os.makedirs(DAT, exist_ok=True)
-s = open(R + '/js/assets.js').read(); A = json.loads(s[s.index('{'):s.rindex('}') + 1])
+s = open(R + '/js/assets.js', encoding='utf-8').read(); A = json.loads(s[s.index('{'):s.rindex('}') + 1])
 img = A['img']                               # key -> 'assets/xxx.webp'
 seen = {}                                    # 内容哈希 -> 输出文件名（不含目录）
 out_img = {}; total = 0; conv = 0
@@ -32,7 +32,7 @@ for key, rel in sorted(img.items()):
         if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src): shutil.copyfile(src, dst); conv += 1
     seen[h] = name; out_img[key] = name; total += os.path.getsize(dst)
 meta = {'img': out_img, 'size': A['size'], 'pet': A['pet']}
-json.dump(meta, open(DAT + '/assets.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump(meta, open(DAT + '/assets.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 for f in ('data', 'story'): shutil.copyfile(f'{R}/data/{f}.json', f'{DAT}/{f}.json')
 for k in os.listdir(R + '/data/collision'): shutil.copyfile(f'{R}/data/collision/{k}', f'{DAT}/mask_{k}')
 # 水面蒙版：export/unity-water/<地图>_mask.png → Resources/GuiQin/Water/<地图>.png（流水着色器读它）

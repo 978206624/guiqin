@@ -205,6 +205,7 @@ namespace GuiQin
         public string ClassId = "novice_m", KeyF = "walk_f", KeyB = "walk_b";
         public char Dir = 'f';
         public float Dist, MoveT;
+        float walkT, lastT;
         Sprite[] sheetF, sheetB;
 
         public void SetLook(string cls)
@@ -223,8 +224,11 @@ namespace GuiQin
             if (sheet == null) return;
             float stp = Dir == 'b' && ClassId.StartsWith("dao_") ? 24f : StepLen;      // 道家背面步幅小：步频加快，脚不滑
             int nf = Art.WalkFrames(key);
-            int frame = Moving ? Mathf.FloorToInt(Dist / (stp * 4f / nf)) % nf : Art.IdleFrame(key);       // 站着用“待机帧”
-            float bob = Moving && Dir == 'b' ? Mathf.Abs(Mathf.Sin(Dist / stp * Mathf.PI / 2f)) * 3f : 0f;
+            float fps = Art.WalkFps(key);
+            if (fps > 0f) { if (Moving) walkT += Mathf.Min(0.05f, Mathf.Max(0f, t - lastT)); else walkT = 0f; }   // 视频步态：按时间播放（单帧最多推进 50ms，卡顿后不跳帧）
+            lastT = t;
+            int frame = Moving ? (fps > 0f ? Mathf.FloorToInt(walkT * fps) : Mathf.FloorToInt(Dist / (stp * 4f / nf))) % nf : Art.IdleFrame(key);   // 站着用“待机帧”
+            float bob = Moving && Dir == 'b' && fps <= 0f ? Mathf.Abs(Mathf.Sin(Dist / stp * Mathf.PI / 2f)) * 3f : 0f;   // 视频帧自带起伏，不再叠加
             Body.sprite = sheet[Mathf.Clamp(frame, 0, sheet.Length - 1)];
             bodyT.localPosition = new Vector3(0, bob / Art.PX, 0);
             bodyT.localScale = new Vector3(Dir == 'f' ? Face : -Face, 1f, 1f);          // 正面图朝右下，背影图朝左上：左右靠翻转
