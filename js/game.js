@@ -833,14 +833,13 @@ $('hudPet').addEventListener('click', e => { e.stopPropagation(); if (!B.active)
 
 function openSettings() {
   const sw = (k, label, note) => '<div class="row"><div><h5>' + label + '</h5>' + (note ? '<p>' + note + '</p>' : '') + '</div><button type="button" class="tbtn' + (CFG[k] ? ' red' : '') + '" data-act="cfg:' + k + '">' + (CFG[k] ? '开' : '关') + '</button></div>';
-  const h = '<div class="row"><div><h5>音效</h5><p>战斗与界面音效</p></div><button type="button" class="tbtn' + (SND.muted ? '' : ' red') + '" data-act="cfg:snd">' + (SND.muted ? '关' : '开') + '</button></div>' +
-    sw('water', '水面动效', '流水、折射、浪花；关闭可减轻发热') + sw('bf', '蝴蝶', '晴天的村庄蝴蝶') + sw('wx', '天气特效', '雨、雷、雪的画面') + sw('shake', '震屏', '战斗受击的屏幕抖动') +
+  const h = sw('water', '水面动效', '流水、折射、浪花；关闭可减轻发热') + sw('bf', '蝴蝶', '晴天的村庄蝴蝶') + sw('wx', '天气特效', '雨、雷、雪的画面') + sw('shake', '震屏', '战斗受击的屏幕抖动') +
     '<div class="row"><div><h5>战斗速度</h5><p>战斗动作的快慢</p></div><span>' + [1, 1.5, 2].map(v => '<button type="button" class="tbtn' + (CFG.speed === v ? ' red' : '') + '" data-act="cfg:speed:' + v + '">' + v + '×</button>').join(' ') + '</span></div>' +
     '<p class="center" style="margin:16px 0 0"><button type="button" class="tbtn" data-act="switchRole">切换角色</button></p>' +
     '<p class="hint center">设置只保存在本机浏览器里。</p>';
   openModal('设置', h);
 }
-ACTS.cfg = v => { const [k, x] = v.split(':'); if (k === 'snd') { SND.toggle(); const b = $('sndBtn'); if (b) b.textContent = SND.muted ? '🔇' : '🔊'; } else if (k === 'speed') CFG.speed = +x; else CFG[k] = CFG[k] ? 0 : 1; applyCfg(); openSettings(); };
+ACTS.cfg = v => { const [k, x] = v.split(':'); if (k === 'speed') CFG.speed = +x; else CFG[k] = CFG[k] ? 0 : 1; applyCfg(); openSettings(); };
 let wander = false, wanderWait = 0;
 function onBtn(key, b) {
   if (key === 'gear') openSettings();
@@ -2270,38 +2269,9 @@ function drawUnit(u) {
   u.el.querySelector('.hpb i').style.width = Math.max(0, u.hp / u.maxHp * 100) + '%';
   if (u === B.player) { setBar('hp', u.hp, u.maxHp); setBar('mp', u.mp, u.maxMp); }
 }
-// ---------- 战斗手感：合成音效（WebAudio，无外部素材）/ 顿帧 / 震屏 ----------
-const SND = (() => {
-  let ac = null, master = null, muted = false;
-  try { muted = localStorage.getItem('gq_mute') === '1'; } catch (e) {}
-  const ctx = () => { if (muted) return null; try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.32; master.connect(ac.destination); } if (ac.state === 'suspended') ac.resume(); return ac; } catch (e) { return null; } };
-  const noise = (a, dur, f0, f1, vol, type) => { const c = ctx(); if (!c) return; const n = c.sampleRate * dur | 0, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = type || 'lowpass'; f.frequency.setValueAtTime(f0, c.currentTime + a); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), c.currentTime + a + dur);
-    const g = c.createGain(); g.gain.setValueAtTime(vol, c.currentTime + a); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + a + dur); s.connect(f); f.connect(g); g.connect(master); s.start(c.currentTime + a); };
-  const tone = (a, dur, f0, f1, vol, type) => {
-    const c = ctx();
-    if (!c) return;
-    const o = c.createOscillator(), g = c.createGain();
-    o.type = type || 'sine';
-    o.frequency.setValueAtTime(f0, c.currentTime + a);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), c.currentTime + a + dur);
-    g.gain.setValueAtTime(0.0001, c.currentTime + a); g.gain.exponentialRampToValueAtTime(vol, c.currentTime + a + 0.008); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + a + dur); o.connect(g); g.connect(master); o.start(c.currentTime + a); o.stop(c.currentTime + a + dur + 0.05); };
-  const pluck = (a, f, vol) => { tone(a, 0.55, f, f * 0.995, vol, 'triangle'); tone(a, 0.3, f * 2, f * 2, vol * 0.35, 'sine'); };
-  return {
-    get muted() { return muted; }, toggle() { muted = !muted; try { localStorage.setItem('gq_mute', muted ? '1' : '0'); } catch (e) {} if (!muted) this.hit(false); return muted; },
-    unlock() { ctx(); },
-    slash() { noise(0, 0.14, 5200, 900, 0.5, 'bandpass'); },
-    hit(crit) { noise(0, 0.12, 1800, 160, 0.9); tone(0, 0.14, 150, 55, 0.8, 'sine'); if (crit) { tone(0.01, 0.35, 1320, 880, 0.35, 'square'); tone(0.01, 0.5, 2640, 2000, 0.18, 'sine'); noise(0, 0.2, 3000, 300, 0.5); } },
-    dodge() { noise(0, 0.18, 800, 3200, 0.35, 'bandpass'); },
-    cast() { [392, 523, 659, 784].forEach((f, i) => pluck(i * 0.07, f, 0.32)); tone(0, 0.7, 196, 294, 0.14, 'sine'); },
-    release() { noise(0, 0.35, 700, 5200, 0.38, 'bandpass'); tone(0, 0.5, 330, 660, 0.2, 'sawtooth'); },
-    heal() { [523, 659, 784, 1046].forEach((f, i) => tone(i * 0.08, 0.5, f, f, 0.2, 'sine')); },
-    die() { tone(0, 0.55, 220, 55, 0.5, 'sawtooth'); noise(0, 0.4, 900, 80, 0.5); },
-    win() { [523, 659, 784, 1046, 1318].forEach((f, i) => { pluck(i * 0.11, f, 0.3); }); },
-    lose() { [392, 330, 262, 196].forEach((f, i) => tone(i * 0.2, 0.6, f, f * 0.97, 0.3, 'triangle')); },
-    ui() { tone(0, 0.08, 880, 880, 0.15, 'sine'); }
-  };
-})();
+// ---------- 战斗手感：顿帧 / 震屏 ----------
+// 音乐和音效暂时不做：SND 保留同名空接口，调用处不用改；以后要加声音只改这里
+const SND = { muted: true, toggle() { return true; }, unlock() {}, slash() {}, hit() {}, dodge() {}, cast() {}, release() {}, heal() {}, die() {}, win() {}, lose() {}, ui() {} };
 function shake(power, ms) {
   if (!CFG.shake) return;            // 震屏：对整个舞台做衰减抖动（Web Animations，不占用 transform）
   if (reduce || !stage.animate) return;
@@ -2398,19 +2368,6 @@ const weakestOf = side => living(side).sort((a, b) => a.hp - b.hp)[0];
 function beginBattle(mode, title, teams, names) {
   stop(); wander = false; autoBtn.classList.remove('on');
   $('units').innerHTML = '';
-  SND.unlock();
-  if (!$('sndBtn')) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.id = 'sndBtn';
-    b.className = 'sndbtn';
-    b.textContent = SND.muted ? '🔇' : '🔊';
-    b.addEventListener('click', e => {
-      e.stopPropagation();
-      b.textContent = SND.toggle() ? '🔇' : '🔊';
-    });
-    stage.appendChild(b);
-  }
   B.active = true; B.mode = mode; B.round = 0; B.auto = false; B.over = null; B.petOrder = null; B.units = []; B.player = null; B.title = title;
   stage.classList.add('fight');
   $('bnameE').textContent = names[0]; $('bnameA').textContent = names[1];
@@ -2885,7 +2842,7 @@ function finish() {
 function leaveBattle() {
   if (!B.active) return;
   const arena = B.mode === 'arena';
-  B.active = false; stage.classList.remove('fight'); $('units').innerHTML = ''; B.units = []; { const sb = $('sndBtn'); if (sb) sb.remove(); }
+  B.active = false; stage.classList.remove('fight'); $('units').innerHTML = ''; B.units = [];
   if (!arena) {
     // 打赢的敌人从地图上消失（重新进图会再出现）；打输回城
     if (B.over === 'win' && B.foe && B.foe.stage.tower) loadMap(M.id, { x: player.pos.x, y: player.pos.y });      // 玄兵塔：守卫留在原地（变灰），下一名守卫现身
