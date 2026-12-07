@@ -44,7 +44,7 @@ namespace GuiQin.Train
         public static List<string> List(RoleState r, string who)
         {
             var c = Cls(r.cls); if (c == null) return new List<string>();
-            if (who == "menzhu") { if (c["joinSect"] == null) return new List<string>(); var T = D["train"][r.sect == "mo" ? "baseMo" : "base"]; return T.Select(x => (string)x).ToList(); }
+            if (who == "menzhu") { if (c["joinSect"] == null) return new List<string>(); var T = D["train"][r.sect == "mo" ? "baseMo" : r.sect == "yy" ? "baseYy" : "base"]; return T.Select(x => (string)x).ToList(); }
             if (c["joinSect"] != null || c["skills"] == null) return new List<string>();      // 还没分堂的不能找堂主学
             return c["skills"].Select(x => (string)x).ToList();
         }

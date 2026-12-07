@@ -156,6 +156,19 @@ window.DATA = {
     pojia:     { name: '破甲',   mp: 55, power: 1.2, defDown: 0.3, vuln: 3, target: 'one', melee: true, lv: 5, desc: '破甲一击，降低目标 30% 防御，并使其 3 回合内受伤 +30%。' },
     zhanhun:   { name: '战魂歌', mp: 100, target: 'allies', melee: true, teamBuff: { turns: 3, dmg: 0.2, shield: true }, cd: 3, lv: 8, desc: '鼓舞全队：3 回合内伤害 +20%，所受伤害 -30%。' },
     cuogu:     { name: '挫骨',   mp: 75, power: 1.3, lifesteal: 0.3, selfCost: 0.04, target: 'one', melee: true, cd: 1, lv: 10, desc: '挫骨重击，损失 4% 气血；按伤害的 30% 吸取气血。' },
+    // ---- 阴阳家（幽冥 / 罗刹，技能参考原作 data_skill_defs 10000027~10000039，数值按本作回合制折算）----
+    cuidu_fz:  { name: '淬毒',     mp: 35, power: 1.05, target: 'one', melee: true, bleed: { turns: 2, pct: 0.04 }, lv: 1, desc: '凝毒于兵刃，重击一名敌人并使其流血 2 回合（每回合损失 4% 气血）。' },
+    yangsha_fz:{ name: '扬沙',     mp: 45, power: 0.85, target: 'one', melee: true, slow: 2, cd: 1, lv: 1, desc: '扬起幽沙袭敌，伤害单体并使目标 2 回合内速度与闪避下降。' },
+    cuidu_ym:  { name: '淬毒',     mp: 35, power: 1.15, target: 'one', melee: true, lifesteal: 0.15, bleed: { turns: 2, pct: 0.05 }, lv: 1, desc: '以幽冥毒刃击伤敌方单体并吸取 15% 气血，附带 2 回合流血。' },
+    yangsha_ym:{ name: '扬沙',     mp: 50, power: 0.9,  target: 'one', melee: true, slow: 2, defDown: 0.2, cd: 2, lv: 3, desc: '扬沙迷目，降低目标速度、闪避与 20% 防御，冷却 2 回合。' },
+    yingxi:    { name: '影袭',     mp: 65, power: 1.45, target: 'one', melee: true, vuln: 2, lv: 5, desc: '自暗影突袭单体，造成高额伤害并使目标 2 回合内受伤 +30%。' },
+    duanmai:   { name: '断脉',     mp: 75, power: 1.25, vsBleed: 1.75, target: 'one', melee: true, lv: 8, desc: '专断敌方经脉，对流血目标伤害 ×1.75。' },
+    ninggang:  { name: '凝钢诀',   mp: 95, target: 'self', heal: 0.15, cleanse: true, shield: 3, cd: 2, lv: 10, desc: '凝气护体，回复 15% 气血、净化负面并获得 3 回合护盾（受伤 -30%）。' },
+    cuidu_lc:  { name: '淬毒',     mp: 35, power: 1.1,  target: 'one', melee: true, bleed: { turns: 3, pct: 0.06 }, lv: 1, desc: '飞刃淬毒直击单体，并使其流血 3 回合（每回合损失 6% 气血）。' },
+    yangsha_lc:{ name: '扬沙',     mp: 55, power: 0.7,  target: 'one', hits: 3, melee: true, slow: 2, cd: 2, lv: 3, desc: '扬沙蔽影袭击最多 3 名敌人，并使其 2 回合内速度与闪避下降。' },
+    wugu:      { name: '巫蛊傀儡', mp: 65, power: 1.05, target: 'one', melee: true, mark: 2, vuln: 2, cd: 2, lv: 5, desc: '种下巫蛊印记，使目标魔化且 2 回合内受伤 +30%。' },
+    mishen:    { name: '迷神蛊',   mp: 80, power: 0.85, target: 'one', hits: 3, melee: true, defDown: 0.25, cd: 2, lv: 8, desc: '蛊雾迷神，波及最多 3 名敌人并降低其 25% 防御，冷却 2 回合。' },
+    suihun:    { name: '碎魂',     mp: 85, power: 1.35, vsBleed: 1.75, vsMark: 1.4, target: 'one', melee: true, lv: 10, desc: '碎魂绝杀：对流血目标伤害 ×1.75，对魔化目标额外 ×1.4。' },
     // ---- 道家·天音 ----
     dangmo_ty: { name: '荡魔曲', mp: 40,  power: 1.2, target: 'one', magic: true, lv: 1,  desc: '拨动琵琶，以曲音震伤一名敌人。' },
     lingmai_ty:{ name: '灵脉曲', mp: 50,  heal: 0.2, target: 'ally', cleanse: true, shield: 2, lv: 3, desc: '为气血最低的友方回复 20% 气血，解除减速、魔化，并降低 30% 所受伤害（2 回合）。' },
@@ -177,43 +190,59 @@ window.DATA = {
   },
   playerSkills: ['pokong', 'zongheng', 'ningshen'],
 
-  // 战斗贴图的原始朝向。没有明确朝向的贴图（例如木桩）保持原图。
+  // 战斗贴图的原始朝向。敌方在左侧朝右，我方在右侧朝左；仅在原图朝向与站位相反时水平翻转。
   battleFacing: {
-    left: ['boar', 'boss', 'grunt', 'kk_npc_zhw', 'wolf'],
-    right: ['f_blade', 'f_crane', 'f_dragon', 'f_healer', 'f_mystery', 'f_panda',
-      'f_panther', 'f_spear', 'f_sword', 'f_tao', 'f_tortoise', 'kk_mon_100004',
-      'kk_mon_30005', 'kk_mon_40010', 'kk_mon_50008', 'kk_mon_60009', 'kk_npc16066', 'kk_npc60',
-      'kk_npc65_bs08'],
+    left: [
+      'b_player', 'b_axiu', 'b_girl', 'b_yan', 'b_wuchen',
+      'b_novice_f', 'b_novice_m', 'b_dao_dz', 'b_dao_dz_m', 'b_dao_ty', 'b_dao_ty_m', 'b_dao_qm', 'b_dao_qm_m',
+      'b_mo_dz', 'b_mo_dz_m', 'b_mo_ms', 'b_mo_ms_m', 'b_mo_dj', 'b_mo_dj_m',
+      'b_yy_dz', 'b_yy_dz_m', 'b_yy_ym', 'b_yy_ym_m', 'b_yy_lc', 'b_yy_lc_m',
+      'f_healer', 'f_tao', 'f_sword', 'f_blade', 'f_spear',
+      'b_fox', 'b_deer', 'b_rabbit', 'b_hawk', 'b_tiger',
+      'b_ss_bs20', 'b_ss_1221', 'b_ss_1222', 'b_ss_1223', 'b_ss_1224', 'b_ss_1225', 'b_ss_1226', 'b_ss_1227'
+    ],
+    right: [
+      'boar', 'boss', 'dummy', 'grunt', 'wolf', 'fox',
+      'f_mystery', 'f_tortoise', 'f_crane', 'f_panther', 'f_panda', 'f_dragon',
+      'kk_mon_npc_zhw', 'kk_mon_16069', 'kk_mon_30009', 'kk_mon_16067', 'kk_mon_60007',
+      'kk_mon_16076', 'kk_mon_20002', 'kk_mon_16066', 'kk_mon_20003', 'kk_mon_16080',
+      'kk_mon_40010', 'kk_mon_100004', 'kk_mon_60009', 'kk_mon_30005', 'kk_mon_60010', 'kk_mon_50008',
+      'kk_mon_bs02', 'kk_mon_bs03', 'kk_mon_bs05',
+      'kk_mon_18833', 'kk_mon_18835', 'kk_mon_18836', 'kk_mon_18837', 'kk_mon_18838',
+      'kk_mon_bs04', 'kk_mon_bs10', 'kk_mon_xz01', 'kk_mon_xz04',
+      'kk_mon_1014', 'kk_mon_35932', 'kk_mon_xz15', 'kk_mon_ty27', 'kk_mon_60012', 'kk_mon_60002',
+      'kk_npc16066', 'kk_npc60', 'kk_npc65_bs08'
+    ],
   },
   enemies: {
-    dummy: { name: '木桩',     sprite: 'dummy', h: 110, hp: 420,  atk: 28,  def: 8,  spd: 10,  exp: 200, coin: 0,   drops: [] },
-    boar:  { name: '野猪',     sprite: 'boar',  pet: true, h: 78,  hp: 360,  atk: 82,  def: 14, spd: 82,  exp: 180, coin: 15,  drops: [['hp_potion', 0.4]] },
+    dummy: { name: '木桩',     sprite: 'dummy', h: 108, hp: 420,  atk: 28,  def: 8,  spd: 10,  exp: 200, coin: 0,   drops: [] },
+    boar:  { name: '野猪',     sprite: 'boar',  pet: true, h: 82,  hp: 360,  atk: 82,  def: 14, spd: 82,  exp: 180, coin: 15,  drops: [['hp_potion', 0.4]] },
     grunt: { name: '山贼喽啰', sprite: 'grunt', h: 108, hp: 780,  atk: 155, def: 32, spd: 70,  exp: 120, coin: 45,  drops: [['hp_potion', 0.35], ['ore', 0.15]] },
-    wolf:  { name: '野狼',     sprite: 'wolf',  pet: true, h: 72,  hp: 580,  atk: 180, def: 15, spd: 118, exp: 110, coin: 20,  drops: [['wolf_fang', 0.6]] },
-    boss:  { name: '山贼头目', sprite: 'boss',  h: 150, hp: 4000, atk: 255, def: 70, spd: 85,  exp: 900, coin: 600, drops: [['ore', 1], ['mp_potion', 1]], boss: true },
+    wolf:  { name: '野狼',     sprite: 'wolf',  pet: true, h: 78,  hp: 580,  atk: 180, def: 15, spd: 118, exp: 110, coin: 20,  drops: [['wolf_fang', 0.6]] },
+    boss:  { name: '山贼头目', sprite: 'boss',  h: 146, hp: 4000, atk: 255, def: 70, spd: 85,  exp: 900, coin: 600, drops: [['ore', 1], ['mp_potion', 1]], boss: true },
     // ---- 主线剧情专用 ----
-    zhw:     { name: '展护卫',   sprite: 'kk_npc_zhw', h: 118, hp: 520,  atk: 62,  def: 14, spd: 78,  exp: 60,  coin: 0,  drops: [], boss: true },
-    xinmo:   { name: '心魔',     sprite: 'f_panther',  h: 92,  hp: 760,  atk: 78,  def: 18, spd: 90,  exp: 90,  coin: 0,  drops: [['hp_potion', 1]], boss: true },
+    zhw:     { name: '展护卫',   sprite: 'kk_mon_npc_zhw', h: 118, hp: 520,  atk: 62,  def: 14, spd: 78,  exp: 60,  coin: 0,  drops: [], boss: true },
+    xinmo:   { name: '心魔',     sprite: 'kk_mon_16069',   h: 118, hp: 760,  atk: 78,  def: 18, spd: 90,  exp: 90,  coin: 0,  drops: [['hp_potion', 1]], boss: true },
     mystery: { name: '神秘强者', sprite: 'f_mystery',      h: 132, hp: 1200, atk: 118, def: 28, spd: 86,  exp: 120, coin: 30, drops: [['hp_potion', 1]], boss: true },
-    worm:    { name: '食尸虫',   sprite: 'f_tortoise', h: 62,  hp: 380,  atk: 84,  def: 16, spd: 70,  exp: 25,  coin: 10, drops: [['hp_potion', 0.2]], pet: true },
-    xieyue:  { name: '邪月',     sprite: 'boss',       h: 150, hp: 1900, atk: 150, def: 38, spd: 84,  exp: 160, coin: 50, drops: [['hp_potion', 1], ['mp_potion', 1]], boss: true },
-    tiger:   { name: '利爪幼虎', sprite: 'f_panther',  h: 70,  hp: 520,  atk: 126, def: 22, spd: 108, exp: 30,  coin: 12, drops: [['wolf_fang', 0.3]], pet: true },
-    hanxin:  { name: '韩信',     sprite: 'f_spear',    h: 136, hp: 2300, atk: 176, def: 46, spd: 98,  exp: 180, coin: 60, drops: [['hp_potion', 1]], boss: true },
-    snake:   { name: '双头毒蛇', sprite: 'f_dragon',   h: 80,  hp: 640,  atk: 150, def: 26, spd: 100, exp: 35,  coin: 14, drops: [['hp_potion', 0.25]], pet: true },
-    shadow:  { name: '暗影魔将', sprite: 'grunt',      h: 128, hp: 3100, atk: 204, def: 54, spd: 96,  exp: 200, coin: 70, drops: [['ore', 1]], boss: true },
-    mengyuan:{ name: '梦渊尸魔', sprite: 'boss',       h: 156, hp: 3600, atk: 226, def: 60, spd: 88,  exp: 220, coin: 80, drops: [['ore', 1], ['mp_potion', 1]], boss: true },
-    tianxing:{ name: '天星子的幻影', sprite: 'f_tao',  h: 136, hp: 4000, atk: 240, def: 64, spd: 104, exp: 250, coin: 90, drops: [['ore', 2], ['mp_potion', 1]], boss: true },
+    worm:    { name: '食尸虫',   sprite: 'kk_mon_30009',   h: 74,  hp: 380,  atk: 84,  def: 16, spd: 70,  exp: 25,  coin: 10, drops: [['hp_potion', 0.2]], pet: true },
+    xieyue:  { name: '邪月',     sprite: 'kk_mon_16067',   h: 148, hp: 1900, atk: 150, def: 38, spd: 84,  exp: 160, coin: 50, drops: [['hp_potion', 1], ['mp_potion', 1]], boss: true },
+    tiger:   { name: '利爪幼虎', sprite: 'kk_mon_60007',   h: 74,  hp: 520,  atk: 126, def: 22, spd: 108, exp: 30,  coin: 12, drops: [['wolf_fang', 0.3]], pet: true },
+    hanxin:  { name: '韩信',     sprite: 'kk_mon_16076',   h: 136, hp: 2300, atk: 176, def: 46, spd: 98,  exp: 180, coin: 60, drops: [['hp_potion', 1]], boss: true },
+    snake:   { name: '双头毒蛇', sprite: 'kk_mon_20002',   h: 84,  hp: 640,  atk: 150, def: 26, spd: 100, exp: 35,  coin: 14, drops: [['hp_potion', 0.25]], pet: true },
+    shadow:  { name: '暗影魔将', sprite: 'kk_mon_16066',   h: 136, hp: 3100, atk: 204, def: 54, spd: 96,  exp: 200, coin: 70, drops: [['ore', 1]], boss: true },
+    mengyuan:{ name: '梦渊尸魔', sprite: 'kk_mon_20003',   h: 140, hp: 3600, atk: 226, def: 60, spd: 88,  exp: 220, coin: 80, drops: [['ore', 1], ['mp_potion', 1]], boss: true },
+    tianxing:{ name: '天星子的幻影', sprite: 'kk_mon_16080', h: 136, hp: 4000, atk: 240, def: 64, spd: 104, exp: 250, coin: 90, drops: [['ore', 2], ['mp_potion', 1]], boss: true },
     // ---- 青阳古城野怪（原版 1041–1046 里只保留熔骨血尸、恶灵、摄魂使者；数值取玄兵塔同级曲线，经验银两同塔内守卫）----
     qy_eling: { name: '恶灵', sprite: 'kk_mon_40010', h: 96, hp: 9809, atk: 441, def: 141, spd: 114, exp: 300, coin: 120, drops: [['hp_potion', 0.5]], pet: true },
     qy_shehun: { name: '摄魂使者', sprite: 'kk_mon_100004', h: 124, hp: 9809, atk: 441, def: 141, spd: 114, exp: 300, coin: 120, drops: [['hp_potion', 0.5]], pet: true },
     qy_ronggu: { name: '熔骨血尸', sprite: 'kk_mon_60009', h: 100, hp: 9300, atk: 422, def: 134, spd: 112, exp: 300, coin: 120, drops: [['hp_potion', 0.5]], pet: true },
-    // ---- 紫阴古城（50 级副本）怪物：数值取玄兵塔同级曲线，首领倍率同塔内首领；噬魂魔将/魔帅形象为暂代 ----
+    // ---- 紫阴古城（50 级副本）怪物：数值取玄兵塔同级曲线，首领倍率同塔内首领 ----
     zy_shiren: { name: '噬人妖', sprite: 'kk_mon_30005', h: 100, hp: 10064, atk: 450, def: 144, spd: 115, exp: 300, coin: 120, drops: [['hp_potion', 0.5]], pet: true },
-    zy_guihun: { name: '游离鬼魂', sprite: 'kk_mon_40010', h: 96, hp: 10064, atk: 450, def: 144, spd: 115, exp: 300, coin: 120, drops: [['hp_potion', 0.5]], pet: true },
+    zy_guihun: { name: '游离鬼魂', sprite: 'kk_mon_60010', h: 104, hp: 10064, atk: 450, def: 144, spd: 115, exp: 300, coin: 120, drops: [['hp_potion', 0.5]], pet: true },
     zy_shigui: { name: '暴怒尸鬼', sprite: 'kk_mon_50008', h: 112, hp: 10064, atk: 450, def: 144, spd: 115, exp: 300, coin: 120, drops: [['hp_potion', 0.5]] },
-    zy_shihun: { name: '噬魂魔将', sprite: 'kk_npc65_bs08', h: 150, hp: 24154, atk: 562, def: 173, spd: 115, exp: 900, coin: 600, drops: [['ore', 1], ['mp_potion', 1], ['hp_potion', 1]], boss: true },
-    zy_moshuai: { name: '魔帅', sprite: 'kk_npc16066', h: 150, hp: 24154, atk: 562, def: 173, spd: 115, exp: 900, coin: 600, drops: [['ore', 1], ['mp_potion', 1], ['hp_potion', 1]], boss: true },
-    zy_zhenmo: { name: '太古真魔', sprite: 'kk_npc60', h: 170, hp: 25680, atk: 592, def: 182, spd: 117, exp: 900, coin: 600, drops: [['ore', 1], ['mp_potion', 1], ['hp_potion', 1]], boss: true }
+    zy_shihun: { name: '噬魂魔将', sprite: 'kk_mon_bs02', h: 146, hp: 24154, atk: 562, def: 173, spd: 115, exp: 900, coin: 600, drops: [['ore', 1], ['mp_potion', 1], ['hp_potion', 1]], boss: true },
+    zy_moshuai: { name: '魔帅', sprite: 'kk_mon_bs03', h: 150, hp: 24154, atk: 562, def: 173, spd: 115, exp: 900, coin: 600, drops: [['ore', 1], ['mp_potion', 1], ['hp_potion', 1]], boss: true },
+    zy_zhenmo: { name: '太古真魔', sprite: 'kk_mon_bs05', h: 166, hp: 25680, atk: 592, def: 182, spd: 117, exp: 900, coin: 600, drops: [['ore', 1], ['mp_potion', 1], ['hp_potion', 1]], boss: true }
   },
 
   stages: [
@@ -384,7 +413,9 @@ window.DATA = {
     taixu_mo:    { name: '墨巨子',   title: '【墨家】', color: '#ffd9a0', sprite: 'kk_npc58', head: 'head_kk_npc58', act: 'joinMo', idle: '兼爱非攻，机关为用。太虚之峰的每一道机括，都是墨家弟子亲手所造。' },
     mo_mengshi:  { name: '猛士堂主', title: '【墨家·猛士】', color: '#ffd9a0', act: 'pickMoHall', hall: 'ms', sprite: 'kk_mo_ms', head: 'head_kk_mo_ms', idle: '猛士一脉，双刃开山。流血、易伤、拼命的打法，不怕疼的人才学得会。' },
     mo_dunjia:   { name: '遁甲堂主', title: '【墨家·遁甲】', color: '#ffd9a0', act: 'pickMoHall', hall: 'dj', sprite: 'kk_mo_dj', head: 'head_kk_mo_dj', idle: '遁甲一脉，剑盾为阵。破甲、鼓舞、吸血，站在最前面，也要让身后的人站得住。' },
-    taixu_yin:   { name: '邹长老',   title: '【阴阳家】', color: '#ffc6e8', sprite: 'kk_npc59', head: 'head_kk_npc59', idle: '阴阳消长，五行流转。太虚之谷里的每一块卦石，都藏着天地的玄机。' },
+    taixu_yin:   { name: '邹长老',   title: '【阴阳家】', color: '#ffc6e8', sprite: 'kk_npc59', head: 'head_kk_npc59', act: 'joinYy', idle: '阴阳消长，五行流转。太虚之谷里的每一块卦石，都藏着天地的玄机。十级以上者，可入我阴阳家门下，再去幽冥、罗刹两堂择一修行。' },
+    yy_youming:  { name: '幽冥堂主', title: '【阴阳家·幽冥】', color: '#ffc6e8', act: 'pickYyHall', hall: 'ym', sprite: 'kk_yy_ym', head: 'head_kk_yy_ym', idle: '幽冥一脉，月刃藏锋。淬毒、影袭、断脉追击，擅于趁敌虚弱一击毙命。' },
+    yy_luosha:   { name: '罗刹堂主', title: '【阴阳家·罗刹】', color: '#ffc6e8', act: 'pickYyHall', hall: 'lc', sprite: 'kk_yy_lc', head: 'head_kk_yy_lc', idle: '罗刹一脉，飞刃伴蛊。剧毒与巫蛊交织，以诡谲控制撕开敌阵防线。' },
     fb50_guard: { name: '古城守卫', title: '【50级副本】', color: '#c9d4ff', sprite: 'kk_npc24', head: 'head_kk_npc24', act: 'fbEntry', idle: '好重的妖气……',
       fb: { name: '紫阴古城', lv: 50, daily: 3, fee: 1000, enter: 'zy1', prefix: 'zy',
             intro: '太古有双城，青阳为天，紫阴为地。青阳古城用以祭奠与沟通仙神，而紫阴古城则用以连接妖魔之界，与异族沟通。双城本来繁华之极，却因为上一次魔劫而没落，被人族大能之士隐匿在时空缝隙中。这一年，天下纷争，冤魂无数，又逢妖魔现世，紫阴古城感应到人间的煞气，自时空缝隙中破出，带着与它一起被封印的太古妖魔重现人间。' } },
@@ -395,7 +426,7 @@ window.DATA = {
     qingxizi: { name: '清溪子',   title: '【清溪谷】', color: '#bfe8ff', sprite: 'kk_npc13',    head: 'head_kk_npc13',  idle: '溪水听得久了，人心也就静了。你慢慢逛，别踩坏了溪石。' },
     jy_mo:    { name: '墨家接引师', title: '【墨家】', color: '#ffd9a0', sprite: 'kk_npc33',  head: 'head_kk_npc33', escort: 'taixupeak', idle: '墨家精研器械与阵法。猛士堂擅双刃，遁甲堂以剑盾护阵。驻地在太虚之峰，想入门可去拜见墨巨子。' },
     jy_dao:   { name: '道家接引师', title: '【道家】', color: '#bfe8ff', sprite: 'kk_npc13', head: 'head_kk_npc13',  escort: 'taixuforest', idle: '道家以音律入道。琴魔以音攻敌，天音善疗伤护体。驻地在太虚之林，想入门可去拜见道家门主。' },
-    jy_yin:   { name: '阴阳接引师', title: '【阴阳家】', color: '#ffc6e8', sprite: 'kk_npc07', head: 'head_kk_npc07', escort: 'taixuvalley', idle: '阴阳家研习五行与卦象，以篆符观变化。驻地在太虚之谷，到了可找邹长老问道。' },
+    jy_yin:   { name: '阴阳接引师', title: '【阴阳家】', color: '#ffc6e8', sprite: 'kk_npc07', head: 'head_kk_npc07', escort: 'taixuvalley', idle: '阴阳家研习五行与巫蛊秘术。幽冥堂擅突袭追杀，罗刹堂以蛊毒控场。驻地在太虚之谷，想入门可去拜见邹长老。' },
     zc_elder: { name: '赵村村长', title: '【赵村】',   color: '#ffe08a', sprite: 'kk_npc_qxz',    head: 'head_kk_npc_qxz',   idle: '虫清了，乡亲们才敢来上香。日子总算能往下过。' },
     xiaohs:   { name: '萧恨水',   title: '【除魔军】', color: '#ff9a8a', sprite: 'kk_npc_xhs',  head: 'head_kk_npc_xhs', idle: '梦里的事不要全信，也不要全不信。多留个心眼。' },
     hanxin:   { name: '韩信',     title: '【云雾谷】', color: '#ffd56a', sprite: 'kk_npc_hx',  head: 'head_kk_npc_hx', idle: '谷里雾大，别走散。有消息我会让人通知你。' },
@@ -588,7 +619,7 @@ window.DATA = {
       ],
       blocks: [],
       glows: [[1040, 860], [1520, 540]],
-      npcs: [{ id: 'taixu_yin', at: [1040, 780] }],
+      npcs: [{ id: 'taixu_yin', at: [1040, 780] }, { id: 'yy_youming', at: [860, 820] }, { id: 'yy_luosha', at: [1220, 820] }],
       portals: [{ to: 'town', name: '返回汉中郡', at: [1145, 875], arrive: [850, 575] }]
     },
     town: {
@@ -705,6 +736,30 @@ window.DATA = {
   window.DATA.train.baseMo = ['menghu_zs', 'potian_zs'];
 })();
 
+// 阴阳家：幽冥(月牙刃) / 罗刹(飞刃) / 阴阳弟子（未分堂）。女角色用默认键，男角色加 _m
+(function () { const C = window.DATA.classes;
+  C.yy_ym = { hidden: true, name: '幽冥', sect: '阴阳家', gender: 'f', role: '近战 · 刺杀', weapon: '双头月牙刃',
+    desc: '阴阳家幽冥堂，淬毒影袭、断脉收割、凝钢自保，擅长盯紧流血目标连环追击。', stats: { 攻击: 5, 防御: 3, 速度: 4, 法术: 1, 气血: 3 },
+    mod: { atk: 1.25, matk: 0.7, def: 1.0, mdef: 0.95, hp: 1.05, mp: 1.0 },
+    heart: { name: '幽冥经', desc: '每级提升物攻 3 点、速度 1 点（原作：力量、敏捷成长）', perLv: { atk: 3, spd: 1 } },
+    skills: ['cuidu_ym', 'yangsha_ym', 'yingxi', 'duanmai', 'ninggang'],
+    auto: [['ninggang', 'selfHurt'], ['duanmai', 'bleeding'], ['yingxi', 'noVuln'], ['yangsha_ym', 'fast'], ['cuidu_ym', 'always']] };
+  C.yy_lc = { hidden: true, name: '罗刹', sect: '阴阳家', gender: 'f', role: '近战 · 毒蛊', weapon: '四角飞刃',
+    desc: '阴阳家罗刹堂，群体扬沙、巫蛊迷神与深毒流血并重，以诡谲控场与破防见长。', stats: { 攻击: 4, 防御: 2, 速度: 5, 法术: 2, 气血: 3 },
+    mod: { atk: 1.15, matk: 0.85, def: 0.9, mdef: 1.0, hp: 1.0, mp: 1.05 },
+    heart: { name: '罗刹经', desc: '每级提升速度 2 点、物攻 2 点（原作：敏捷、力量成长）', perLv: { spd: 2, atk: 2 } },
+    skills: ['cuidu_lc', 'yangsha_lc', 'wugu', 'mishen', 'suihun'],
+    auto: [['suihun', 'bleeding'], ['wugu', 'noVuln'], ['mishen', 'many'], ['yangsha_lc', 'many'], ['cuidu_lc', 'always']] };
+  C.yy_dz = Object.assign({}, C.novice_f, { name: '阴阳弟子', sect: '阴阳家', role: '近战 · 毒刃', weapon: '飞刃', hidden: true, skills: ['cuidu_fz', 'yangsha_fz'],
+    joinSect: ['yy_ym', 'yy_lc'], mod: { atk: 1.1, matk: 0.85, def: 0.95, mdef: 1.0, hp: 1.05, mp: 1.0 },
+    heart: { name: '阴阳家心法', desc: '每级提升物攻 2 点、速度 1 点', perLv: { atk: 2, spd: 1 } },
+    auto: [['yangsha_fz', 'fast'], ['cuidu_fz', 'always']], desc: '已拜入阴阳家、尚未选分堂的弟子。去幽冥堂主或罗刹堂主处选定分堂。' });
+  C.yy_ym_m = Object.assign({}, C.yy_ym, { gender: 'm' });
+  C.yy_lc_m = Object.assign({}, C.yy_lc, { gender: 'm' });
+  C.yy_dz_m = Object.assign({}, C.novice_m, C.yy_dz, { gender: 'm', joinSect: ['yy_ym_m', 'yy_lc_m'] });
+  window.DATA.train.baseYy = ['cuidu_fz', 'yangsha_fz'];
+})();
+
 // ---------- 神兽（参考原作 data_pet_defs 的 1221~1227 与 pet_skills_special；原作还有进阶形态 x8，这里先记名字） ----------
 // 数据驱动：每只 = 图鉴条目 + 战斗倍率 mult + 出手表 act（[技能, 触发几率] 按顺序试）+ 被动 pas。技能描述原样取自原作，演示版数值已折算
 (function () {
@@ -806,13 +861,14 @@ window.DATA.petSeq = {
       indoor: true, tower: f, start: c(s.start), alt: fl.desc, roads: [], blocks: [], glows: [],
       walk: [s.poly.map(c), s.dais.map(c)], slots: s.grid.concat([s.boss]).map(c), npcs: [{ id: 'towertp', at: c(s.tp) }] };
   });
-  const pool = ['grunt', 'f_spear', 'f_tao', 'f_panther'], mSpr = ['boar', 'wolf', 'f_tortoise', 'f_dragon', 'boar', 'wolf', 'f_dragon'];
-  const H = { grunt: 108, f_spear: 136, f_tao: 132, f_panther: 92, boss: 150 };
-  for (let f = 1; f <= 7; f++) D.enemies['blxt_m' + f] = { name: ['火', '云', '幽', '阴阳', '星', '金', '混沌'][f - 1] + '灵', sprite: mSpr[f - 1], pet: true, h: 70, hp: 0, atk: 0, def: 0, spd: 0, exp: 0, coin: 0, drops: [] };
+  const pool = ['kk_mon_18833', 'kk_mon_18835', 'kk_mon_18836', 'kk_mon_18837', 'kk_mon_18838', 'kk_mon_bs10', 'kk_mon_xz01', 'kk_mon_xz04'];
+  const mSpr = ['kk_mon_1014', 'kk_mon_35932', 'kk_mon_40010', 'kk_mon_xz15', 'kk_mon_ty27', 'kk_mon_60012', 'kk_mon_60002'];
+  const H = { kk_mon_bs04: 152 };
+  for (let f = 1; f <= 7; f++) D.enemies['blxt_m' + f] = { name: ['火', '云', '幽', '阴阳', '星', '金', '混沌'][f - 1] + '灵', sprite: mSpr[f - 1], pet: true, h: 76, hp: 0, atk: 0, def: 0, spd: 0, exp: 0, coin: 0, drops: [] };
   for (let n = 1; n <= 70; n++) {
-    const f = Math.ceil(n / 10), boss = n % 10 === 0, spr = boss ? 'boss' : pool[n % pool.length];
+    const f = Math.ceil(n / 10), boss = n % 10 === 0, spr = boss ? 'kk_mon_bs04' : pool[n % pool.length];
     const hp = Math.round(900 + 140 * n), atk = Math.round(110 + 5.2 * n), def = Math.round(26 + 1.8 * n), spd = 82 + Math.round(n * 0.5), k = boss ? [2.4, 1.25, 1.2] : [1, 1, 1];
-    D.enemies['blxt_' + n] = { name: names[n - 1], sprite: spr, h: H[spr], hp: Math.round(hp * k[0]), atk: Math.round(atk * k[1]), def: Math.round(def * k[2]), spd, exp: 300, coin: boss ? 400 : 120,
+    D.enemies['blxt_' + n] = { name: names[n - 1], sprite: spr, h: H[spr] || 126, hp: Math.round(hp * k[0]), atk: Math.round(atk * k[1]), def: Math.round(def * k[2]), spd, exp: 300, coin: boss ? 400 : 120,
       drops: boss ? [['ore', 1], ['mp_potion', 1], ['hp_potion', 1]] : [['hp_potion', 0.5]], boss };
     const m = D.enemies['blxt_m' + f]; if (n % 10 === 1) { m.hp = Math.round(hp * 0.4); m.atk = Math.round(atk * 0.6); m.def = Math.round(def * 0.7); m.spd = spd + 8; }
     D.stages.push({ id: 'blxt_' + n, tower: true, n, floor: f, name: names[n - 1], rec: Math.round(14 + n * 0.55),

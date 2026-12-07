@@ -767,7 +767,7 @@ namespace GuiQin
         {
             var q = Cur; if (q == null || map == null) return null;
             if (q.IsSectGate) return list.Find(x => x.Kind == ActorKind.Npc &&
-                (x.Id == "dao_menzhu" || x.Id == "taixu_mo") && x.gameObject.activeSelf);
+                (x.Id == "dao_menzhu" || x.Id == "taixu_mo" || x.Id == "taixu_yin") && x.gameObject.activeSelf);
             Actor a = q.IsTalk ? list.Find(x => x.Kind == ActorKind.Npc && x.Id == q.npc && x.gameObject.activeSelf) : list.Find(x => x.Sb == role.step);
             return a ?? HopTo(q.map);
         }
@@ -856,7 +856,8 @@ namespace GuiQin
             {
                 modal.Open(Cur.title, Cur.summary,
                     new ModalUi.Btn("去太虚之林·道家", () => GoWorld("taixuforest"), true),
-                    new ModalUi.Btn("去太虚之峰·墨家", () => GoWorld("taixupeak")));
+                    new ModalUi.Btn("去太虚之峰·墨家", () => GoWorld("taixupeak")),
+                    new ModalUi.Btn("去太虚之谷·阴阳家", () => GoWorld("taixuvalley")));
                 return;
             }
             if (t == null) t = list.Find(a => a.Kind == ActorKind.Portal);
@@ -881,8 +882,9 @@ namespace GuiQin
             else if (info.act == "towerTp") TowerTpModal();
             else if (info.act == "joinSect") JoinSect("dao");
             else if (info.act == "joinMo") JoinSect("mo");
+            else if (info.act == "joinYy") JoinSect("yy");
             else if (info.act == "ssEnvoy") OpenEnvoy();
-            else if (info.act == "pickHall" || info.act == "pickMoHall") PickHall(info.hall);
+            else if (info.act == "pickHall" || info.act == "pickMoHall" || info.act == "pickYyHall") PickHall(info.hall);
             else if (!string.IsNullOrEmpty(info.act)) toast.Show("功能待移植：" + info.act);
             else if (info.rest) Rest(info);
         }
@@ -907,29 +909,36 @@ namespace GuiQin
             player.Title = "【" + GuiQin.Sect.SectService.ClsName(role.cls) + "】"; player.SetTag();
         }
 
+        static string SectLabel(string s) { return s == "mo" ? "墨家" : s == "yy" ? "阴阳家" : "道家"; }
+        static string MasterLabel(string s) { return s == "mo" ? "墨巨子" : s == "yy" ? "邹长老" : "道家门主"; }
+
         void JoinSect(string sect)
         {
-            string name = sect == "mo" ? "墨家" : "道家", other = sect == "mo" ? "道家" : "墨家"; var c = Cls(role.cls);
+            string name = SectLabel(sect); var c = Cls(role.cls);
             if (!string.IsNullOrEmpty(role.sect))
             {
-                if (role.sect != sect) toast.Show("你已拜入" + other + "，不可再入" + name);
+                if (role.sect != sect) toast.Show("你已拜入" + SectLabel(role.sect) + "，不可再入" + name);
                 else if ((string)c["name"] == name + "弟子") OpenTrain("menzhu");
                 else toast.Show("分堂技能请找本堂堂主学习、升级");
                 return;
             }
             if (c["joinSect"] == null) { toast.Show("你已是门派弟子"); return; }
             if (role.lv < GuiQin.Sect.SectService.SectLv) { toast.Show("需达到 " + GuiQin.Sect.SectService.SectLv + " 级方可入门（现在 " + role.lv + " 级）"); return; }
-            string say = sect == "mo" ? "墨巨子说：兼爱非攻，机关为用。入我门下，再去猛士、遁甲两位堂主处择一堂修行。" : "道家门主说：道法自然。入我门下，再去琴魔、天音两位堂主处择一堂修行。";
+            string say = sect == "mo" ? "墨巨子说：兼爱非攻，机关为用。入我门下，再去猛士、遁甲两位堂主处择一堂修行。"
+                       : sect == "yy" ? "邹长老说：阴阳消长，五行流转。入我门下，再去幽冥、罗刹两位堂主处择一堂修行。"
+                       : "道家门主说：道法自然。入我门下，再去琴魔、天音两位堂主处择一堂修行。";
             modal.Open("拜入" + name, say, new ModalUi.Btn("拜入" + name, () => DoSect(true, sect), true), new ModalUi.Btn("再想想", null));
         }
 
         void PickHall(string hall)
         {
-            bool dao = hall == "qm" || hall == "ty"; string pre = dao ? "dao" : "mo", sectName = dao ? "道家" : "墨家";
-            string hname = hall == "qm" ? "琴魔" : hall == "ty" ? "天音" : hall == "ms" ? "猛士" : "遁甲"; var c = Cls(role.cls);
-            if (!string.IsNullOrEmpty(role.sect) && role.sect != pre) { toast.Show("你已拜入" + (dao ? "墨家" : "道家")); return; }
+            string pre = hall == "qm" || hall == "ty" ? "dao" : hall == "ms" || hall == "dj" ? "mo" : "yy";
+            string sectName = SectLabel(pre);
+            string hname = hall == "qm" ? "琴魔" : hall == "ty" ? "天音" : hall == "ms" ? "猛士" : hall == "dj" ? "遁甲" : hall == "ym" ? "幽冥" : "罗刹";
+            var c = Cls(role.cls);
+            if (!string.IsNullOrEmpty(role.sect) && role.sect != pre) { toast.Show("你已拜入" + SectLabel(role.sect)); return; }
             if (c["joinSect"] == null) { if ((string)c["sect"] == sectName && (string)c["name"] == hname) OpenTrain("hall"); else toast.Show("你已入另一堂，分堂不可改选"); return; }
-            if (role.sect != pre) { toast.Show("先去找" + (dao ? "道家门主" : "墨巨子") + "入门（" + GuiQin.Sect.SectService.SectLv + " 级）"); return; }
+            if (role.sect != pre) { toast.Show("先去找" + MasterLabel(pre) + "入门（" + GuiQin.Sect.SectService.SectLv + " 级）"); return; }
             string id = GuiQin.Sect.SectService.HallClass(role.cls, hall); if (id == null) { toast.Show("这个堂不收你"); return; }
             var d = Cls(id);
             modal.Open("选择分堂", "<b>" + (string)d["name"] + "</b>（" + (string)d["weapon"] + "）\n<size=24>" + (string)d["desc"] + "</size>\n\n分堂选定后不能改选。",
@@ -949,7 +958,10 @@ namespace GuiQin
             {
                 var next = required ? Cur : null;
                 Action continueStory = next != null && next.first && !next.IsTalk ? () => ShowPages(next.accept, null) : null;
-                dialog.Open("提示", new Color(1f, 0.88f, 0.4f), null, key == "mo" ? "你拜入墨家，背起长剑。日后可找猛士堂主或遁甲堂主选择分堂。" : "你拜入道家，背起箜篌。日后可找琴魔堂主或天音堂主选择分堂。", continueStory);
+                string tip = key == "mo" ? "你拜入墨家，背起长剑。日后可找猛士堂主或遁甲堂主选择分堂。"
+                           : key == "yy" ? "你拜入阴阳家，执起飞刃。日后可找幽冥堂主或罗刹堂主选择分堂。"
+                           : "你拜入道家，背起箜篌。日后可找琴魔堂主或天音堂主选择分堂。";
+                dialog.Open("提示", new Color(1f, 0.88f, 0.4f), null, tip, continueStory);
             }
         }
 

@@ -12,6 +12,7 @@ namespace GuiQin
         static readonly Dictionary<string, Texture2D> tex = new Dictionary<string, Texture2D>();
         static readonly Dictionary<string, Sprite> single = new Dictionary<string, Sprite>();
         static readonly Dictionary<string, Sprite[]> sheets = new Dictionary<string, Sprite[]>();
+        static readonly Dictionary<string, Sprite[]> castSheets = new Dictionary<string, Sprite[]>();
 
         public static bool Has(string key) { return key != null && GameData.Assets.img.ContainsKey(key); }
         public static float[] Size(string key) { float[] s; return key != null && GameData.Assets.size.TryGetValue(key, out s) ? s : null; }
@@ -70,6 +71,27 @@ namespace GuiQin
             arr = new Sprite[count];
             for (int i = 0; i < count; i++) arr[i] = Sprite.Create(t, new Rect(i * fw, 0, fw, t.height), pivot, ppu, 0, SpriteMeshType.FullRect);
             sheets[key] = arr;
+            return arr;
+        }
+
+        // 战斗出招动作精灵表（bc_*）：横排 count 帧等宽，pivot 固定脚底中点，size 仅含 [单帧宽, 高]
+        public static Sprite[] CastSheet(string key, int count = 4)
+        {
+            if (string.IsNullOrEmpty(key) || count <= 0) return null;
+            string ck = key + "#" + count;
+            Sprite[] arr;
+            if (castSheets.TryGetValue(ck, out arr)) return arr;
+            var t = Tex(key);
+            var sz = Size(key);
+            if (t == null || sz == null || sz.Length < 2) { castSheets[ck] = null; return null; }
+            int fw = t.width / count;
+            if (fw <= 0 || sz[0] <= 0f) { castSheets[ck] = null; return null; }
+            float ppu = fw / (sz[0] / PX);
+            var pivot = new Vector2(0.5f, 0f);
+            arr = new Sprite[count];
+            for (int i = 0; i < count; i++)
+                arr[i] = Sprite.Create(t, new Rect(i * fw, 0, fw, t.height), pivot, ppu, 0, SpriteMeshType.FullRect);
+            castSheets[ck] = arr;
             return arr;
         }
 

@@ -46,7 +46,7 @@ namespace GuiQin
         {
             for (int i = box.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(box.GetChild(i).gameObject);
             var role = getRole(); var cls = TrainService.Cls(role.cls); var T0 = GameData.Raw["train"];
-            string name = who == "menzhu" ? (role.sect == "mo" ? "墨巨子" : "道家门主") : (string)cls["name"] + "堂主";
+            string name = who == "menzhu" ? (role.sect == "mo" ? "墨巨子" : role.sect == "yy" ? "邹长老" : "道家门主") : (string)cls["name"] + "堂主";
             var title = T("技能修炼", 34, 0, 8, 672, 52, null, TextAnchor.MiddleCenter); WebUi.Title(title);
             var line = Ui.Box("divider", box, WebUi.C("#e2b04a73")); line.raycastTarget = false; WebUi.At(line.rectTransform, 0, 66, 672, 1);
             var close = WebUi.Close(box, Close); WebUi.At((RectTransform)close.transform, 618, 12, 40, 40);

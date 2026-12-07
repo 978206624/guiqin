@@ -24,6 +24,7 @@ namespace GuiQin.Quest
                 var mark = role.lv >= GuiQin.Sect.SectService.SectLv ? QuestNpcMark.TurnIn : QuestNpcMark.Pending;
                 if (map == "taixuforest") marks["dao_menzhu"] = mark;
                 if (map == "taixupeak") marks["taixu_mo"] = mark;
+                if (map == "taixuvalley") marks["taixu_yin"] = mark;
                 return marks;
             }
 
@@ -88,7 +89,7 @@ namespace GuiQin.Quest
             if (st.story)
             {
                 var b = Current;
-                if (b?.IsSectGate == true) return "请先完成「投师学艺」，拜入道家或墨家。";
+                if (b?.IsSectGate == true) return "请先完成「投师学艺」，拜入道家、墨家或阴阳家。";
                 if (b == null || (b.type != "fight" && b.type != "kill") || b.stage != st.id) return "现在还不是和他动手的时候";
             }
             if (st.tower)

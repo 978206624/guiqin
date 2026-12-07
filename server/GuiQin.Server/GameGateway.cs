@@ -341,8 +341,8 @@ internal sealed partial class GameGateway(GameStore store, string rulesVersion)
         var service = new SectService(role.State);
         bool join = request.cmd == SectCmd.Join;
         if (!NearNpc(role.State, npc => join
-                ? q.sect == "dao" && npc.act == "joinSect" || q.sect == "mo" && npc.act == "joinMo"
-                : q.hall != null && npc.hall == q.hall && npc.act is ("pickHall" or "pickMoHall")))
+                ? q.sect == "dao" && npc.act == "joinSect" || q.sect == "mo" && npc.act == "joinMo" || q.sect == "yy" && npc.act == "joinYy"
+                : q.hall != null && npc.hall == q.hall && npc.act is ("pickHall" or "pickMoHall" or "pickYyHall")))
             throw new GameError(Code.BadMap, "请靠近对应门派师父");
         var result = join ? service.Join(q.sect) : service.Hall(q.hall);
         if (result.ok) Save(session, role);
@@ -353,9 +353,9 @@ internal sealed partial class GameGateway(GameStore store, string rulesVersion)
     {
         var state = role.State;
         if (!NearNpc(state, npc => request.who == "menzhu"
-                ? state.sect == "dao" && npc.act == "joinSect" || state.sect == "mo" && npc.act == "joinMo"
+                ? state.sect == "dao" && npc.act == "joinSect" || state.sect == "mo" && npc.act == "joinMo" || state.sect == "yy" && npc.act == "joinYy"
                 : request.who == "hall" && npc.hall != null && state.cls.StartsWith(state.sect + "_" + npc.hall)
-                    && npc.act is ("pickHall" or "pickMoHall")))
+                    && npc.act is ("pickHall" or "pickMoHall" or "pickYyHall")))
             throw new GameError(Code.BadMap, "请靠近对应技能师父");
         var economy = EconomyChange.Capture(TrainCmd.Do, state);
         var result = new TrainService(state).Do(request.who, request.id);

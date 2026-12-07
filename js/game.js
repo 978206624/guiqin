@@ -66,7 +66,15 @@ function slotBonus(slot) {
 }
 function gearSum() { const t = {}; for (const slot in S.equip) { const o = slotBonus(slot); for (const k in o) t[k] = (t[k] || 0) + o[k]; } return t; }
 const curCls = () => D.classes[ROLE.cls] || D.classes.novice_f;
-const clsName = c => c.name === '道家弟子' ? c.name : (c.sect ? c.sect + '·' : '') + c.name;
+const clsName = c => /弟子$/.test(c.name) ? c.name : (c.sect ? c.sect + '·' : '') + c.name;
+const SECT_NAMES = { dao: '道家', mo: '墨家', yy: '阴阳家' };
+const SECT_MASTERS = { dao: '道家门主', mo: '墨巨子', yy: '邹长老' };
+const SECT_INTROS = {
+  dao: '道家门主说：道法自然。入我门下，再去琴魔、天音两位堂主处择一堂修行。',
+  mo: '墨巨子说：兼爱非攻，机关为用。入我门下，再去猛士、遁甲两位堂主处择一堂修行。',
+  yy: '邹长老说：阴阳消长，五行流转。入我门下，再去幽冥、罗刹两位堂主处择一堂修行。'
+};
+const HALL_NAMES = { qm: '琴魔', ty: '天音', ms: '猛士', dj: '遁甲', ym: '幽冥', lc: '罗刹' };
 // 职业倍率（按基础+成长算）和心法加成（每级固定值，对应原作的“心法”被动）
 const clsMul = k => (curCls().mod || {})[k] || 1;
 const heartBonus = k => { const h = curCls().heart; return h && h.perLv[k] ? h.perLv[k] * S.lv : 0; };
@@ -377,7 +385,7 @@ function skillsHTML() {
     const x = D.skills[id], ok = skillUsable(id), lvTxt = curCls().skills && ok ? ' <small>Lv.' + skl(id) + '</small>' : '';
     h += '<div class="row" style="' + (ok ? '' : 'opacity:.5') + '"><div><h5>' + x.name + lvTxt + '</h5><p>' + x.desc + '</p></div><span>' + (ok ? '法力 ' + x.mp : curCls().skills ? '未学习' : x.lv + ' 级解锁') + '</span></div>';
   });
-  return h + '<p class="hint" style="margin-top:14px">' + (curCls().skills ? (ROLE.sect ? (curCls().sect && !/弟子$/.test(curCls().name) ? '分堂技能找本堂堂主学习、升级。' : '基础技能找' + (ROLE.sect === 'mo' ? '墨巨子' : '道家门主') + '学习、升级。') + '　' : '') : '') + '技能在战斗中使用。' + (curCls().weapon ? '武器：' + curCls().weapon + '。' : '') + '</p>';
+  return h + '<p class="hint" style="margin-top:14px">' + (curCls().skills ? (ROLE.sect ? (curCls().sect && !/弟子$/.test(curCls().name) ? '分堂技能找本堂堂主学习、升级。' : '基础技能找' + (SECT_MASTERS[ROLE.sect] || '道家门主') + '学习、升级。') + '　' : '') : '') + '技能在战斗中使用。' + (curCls().weapon ? '武器：' + curCls().weapon + '。' : '') + '</p>';
 }
 let petTab = 'attr', petSel = 'fox';
 function stars(n, color) { return '<span class="stars" style="color:' + color + '">' + '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i></span>'; }
@@ -1034,7 +1042,7 @@ function changeClass(id) {         // 拜入门派：换职业、形象、头像
   ROLE.cls = id; const c = D.classes[id]; grantInitSkills(id);
   setPlayerLook(id); player.title = '【' + clsName(c) + '】'; drawTag(player);
   $('hudSect').textContent = clsName(c); $('hudFace').src = IMG(AS.img['head_' + id] ? 'head_' + id : 'head_player');
-  S.hp = stats().maxHp; S.mp = stats().maxMp; if (id.indexOf('dao_dz') === 0) { sys('你拜入道家，背起箜篌。请去太虚之林找琴魔堂主或天音堂主选择分堂。'); toast('拜入道家'); } else if (id.indexOf('mo_dz') === 0) { sys('你拜入墨家，背起长剑。请去太虚之峰找猛士堂主或遁甲堂主选择分堂。'); toast('拜入墨家'); } else { sys('你选定' + c.name + '分堂，成为「' + c.name + '」。'); toast('拜入' + c.sect + '·' + c.name); }
+  S.hp = stats().maxHp; S.mp = stats().maxMp; if (id.indexOf('dao_dz') === 0) { sys('你拜入道家，背起箜篌。请去太虚之林找琴魔堂主或天音堂主选择分堂。'); toast('拜入道家'); } else if (id.indexOf('mo_dz') === 0) { sys('你拜入墨家，背起长剑。请去太虚之峰找猛士堂主或遁甲堂主选择分堂。'); toast('拜入墨家'); } else if (id.indexOf('yy_dz') === 0) { sys('你拜入阴阳家，执起飞刃。请去太虚之谷找幽冥堂主或罗刹堂主选择分堂。'); toast('拜入阴阳家'); } else { sys('你选定' + c.name + '分堂，成为「' + c.name + '」。'); toast('拜入' + c.sect + '·' + c.name); }
   if (window.GAME.onRoleChange) window.GAME.onRoleChange(); save(); refresh();
 }
 function offerSect() {
@@ -1060,25 +1068,25 @@ function openEnvoy() {
     '</div><p class="center" style="margin:14px 0 0"><button type="button" class="tbtn red" data-act="ssRite">办神兽祭　银两 ' + D.ssRite.coin + '</button></p><p class="hint">神兽祭：奉上祭品，天神会赐下 ' + D.ssRite.min + '~' + D.ssRite.max + ' 枚神兽之魂。（原作兑换需要 99 枚，演示版 ' + D.ssCost + ' 枚）</p>';
   openModal('神兽使者', h);
 }
-function joinDaoTalk() {
-  const c = curCls();
-  if (ROLE.sect === 'mo') { toast('你已拜入墨家，不可再入道家'); return; }
-  if (ROLE.sect === 'dao') {            // 已入道家：门主管基础技能；选了分堂的，基础技能不再用，分堂技能去堂主处
-    if (c.name === '道家弟子') openTrain('menzhu'); else toast('分堂技能请找本堂堂主学习、升级');
+function joinSectTalk(sect, actKey) {
+  const c = curCls(), name = SECT_NAMES[sect];
+  if (ROLE.sect === sect) {
+    if (c.name === name + '弟子') openTrain('menzhu'); else toast('分堂技能请找本堂堂主学习、升级');
     return;
   }
-  if (!c.joinSect) { toast('你已是道家弟子'); return; }
+  if (ROLE.sect) { toast('你已拜入' + (SECT_NAMES[ROLE.sect] || '其他门派') + '，不可再入' + name); return; }
+  if (!c.joinSect) { toast('你已是门派弟子'); return; }
   if (S.lv < SECT_LV) { toast('需达到 ' + SECT_LV + ' 级方可入门（现在 ' + S.lv + ' 级）'); return; }
-  openModal('拜入道家', '<p class="center">道家门主说：道法自然。入我门下，再去琴魔、天音两位堂主处择一堂修行。</p><p class="center"><button type="button" class="tbtn red" data-act="joinDao">拜入道家</button>　<button type="button" class="tbtn" data-act="close">再想想</button></p>');
+  openModal('拜入' + name, '<p class="center">' + SECT_INTROS[sect] + '</p><p class="center"><button type="button" class="tbtn red" data-act="' + actKey + '">拜入' + name + '</button>　<button type="button" class="tbtn" data-act="close">再想想</button></p>');
 }
 // 技能修炼（参考原作：门派心法不在此升级；分堂技能只能在本堂堂主处学）。演示简化：只耗银两，等级上限 5，升级要求人物等级随技能等级升高
-function trainList(who) { return who === 'menzhu' ? (ROLE.sect === 'mo' ? D.train.baseMo : D.train.base) : (curCls().skills || []); }
+function trainList(who) { return who === 'menzhu' ? (ROLE.sect === 'mo' ? D.train.baseMo : ROLE.sect === 'yy' ? D.train.baseYy : D.train.base) : (curCls().skills || []); }
 function trainCost(id) {
   const n = skl(id) + 1, x = D.skills[id], T = D.train;
   return n === 1 ? { lvReq: x.lv || 1, coin: T.learnCoin * (x.lv || 1) } : { lvReq: (x.lv || 1) + T.upLv * (n - 1), coin: T.upCoin * n * n };
 }
 function openTrain(who) {
-  const T = D.train, name = who === 'menzhu' ? (ROLE.sect === 'mo' ? '墨巨子' : '道家门主') : (curCls().name + '堂主');
+  const T = D.train, name = who === 'menzhu' ? (SECT_MASTERS[ROLE.sect] || '道家门主') : (curCls().name + '堂主');
   let h = '<p class="center" style="margin:0;color:var(--amber)">银两 ' + fmt(S.coin) + '</p><p class="hint center">' + name + '：学习新技能、把学过的技能升级（技能每升一级，威力与疗效 +12%）。</p>';
   trainList(who).forEach(id => {
     const x = D.skills[id], cur = skl(id), maxed = cur >= T.maxLv, ct = trainCost(id);
@@ -1105,31 +1113,14 @@ function joinStorySect(sect) {
   if (next?.first && next.type !== 'talk' && next.type !== 'spot') showPages(next.accept);
 }
 ACTS.joinDao = () => joinStorySect('dao');
-function joinMoTalk() {
-  const c = curCls();
-  if (ROLE.sect === 'mo') { if (c.name === '墨家弟子') openTrain('menzhu'); else toast('分堂技能请找本堂堂主学习、升级'); return; }
-  if (ROLE.sect === 'dao') { toast('你已拜入道家，不可再入墨家'); return; }
-  if (!c.joinSect) { toast('你已是门派弟子'); return; }
-  if (S.lv < SECT_LV) { toast('需达到 ' + SECT_LV + ' 级方可入门（现在 ' + S.lv + ' 级）'); return; }
-  openModal('拜入墨家', '<p class="center">墨巨子说：兼爱非攻，机关为用。入我门下，再去猛士、遁甲两位堂主处择一堂修行。</p><p class="center"><button type="button" class="tbtn red" data-act="joinMo">拜入墨家</button>　<button type="button" class="tbtn" data-act="close">再想想</button></p>');
-}
 ACTS.joinMo = () => joinStorySect('mo');
-function pickMoHallTalk(hall) {          // hall: 'ms' | 'dj'
-  const c = curCls(), name = hall === 'ms' ? '猛士' : '遁甲';
-  if (c.sect === '墨家' && !/弟子$/.test(c.name)) { if (c.name === name) openTrain('hall'); else toast('你已入另一堂，分堂不可改选'); return; }
-  if (ROLE.sect !== 'mo') { toast('先去找墨巨子入门（' + SECT_LV + ' 级）'); return; }
-  const id = c.joinSect.find(x => x.indexOf('mo_' + hall) === 0), d = D.classes[id];
-  openModal('选择分堂', '<div class="q"><img alt="" src="' + IMG('head_' + id) +
-      '" style="width:56px;height:56px;border-radius:50%;float:left;margin-right:10px"><b>' + d.name + '</b>（' + d.weapon + '）<br><small>' + d.desc +
-      '</small></div><p class="center">分堂选定后不能改选。</p><p class="center"><button type="button" class="tbtn red" data-act="sect:' + id + '">拜入' + name +
-      '</button>　<button type="button" class="tbtn" data-act="close">再想想</button></p>');
-}
-function pickHallTalk(hall) {          // hall: 'qm' | 'ty'
-  const c = curCls(), name = hall === 'qm' ? '琴魔' : '天音';
-  if (ROLE.sect === 'mo') { toast('你已拜入墨家'); return; }
-  if (!c.joinSect) { if (c.sect === '道家' && c.name === name) openTrain('hall'); else toast('你已入另一堂，分堂不可改选'); return; }
-  if (ROLE.sect !== 'dao') { toast('先去找道家门主入门（' + SECT_LV + ' 级）'); return; }
-  const id = c.joinSect.find(x => x.indexOf('dao_' + hall) === 0), d = D.classes[id];
+ACTS.joinYy = () => joinStorySect('yy');
+function pickHallBySect(sect, hall) {
+  const c = curCls(), sname = SECT_NAMES[sect], name = HALL_NAMES[hall];
+  if (c.sect === sname && !/弟子$/.test(c.name)) { if (c.name === name) openTrain('hall'); else toast('你已入另一堂，分堂不可改选'); return; }
+  if (!c.joinSect) { toast('你已入其他门派分堂'); return; }
+  if (ROLE.sect !== sect) { toast(ROLE.sect ? '你已拜入' + SECT_NAMES[ROLE.sect] : '先去找' + SECT_MASTERS[sect] + '入门（' + SECT_LV + ' 级）'); return; }
+  const id = c.joinSect.find(x => x.indexOf(sect + '_' + hall) === 0), d = D.classes[id];
   openModal('选择分堂', '<div class="q"><img alt="" src="' + IMG('head_' + id) +
       '" style="width:56px;height:56px;border-radius:50%;float:left;margin-right:10px"><b>' + d.name + '</b>（' + d.weapon + '）<br><small>' + d.desc +
       '</small></div><p class="center">分堂选定后不能改选。</p><p class="center"><button type="button" class="tbtn red" data-act="sect:' + id + '">拜入' + name +
@@ -1154,7 +1145,7 @@ function finishBeat(q, extra) {
     const nx = currentQuest(); if (nx && nx.first && nx.type !== 'talk' && nx.type !== 'spot') pages = pages.concat(nx.accept);
   }
   toast(ups ? '升到 ' + S.lv + ' 级！气血法力已回满' : (currentQuest() ? '任务更新：' + currentQuest().goal : '已接入的剧情已完成，后续剧情敬请期待'));
-  if (wasLow && S.lv >= SECT_LV && curCls().joinSect) sys('你已达 ' + SECT_LV + ' 级，可前往太虚之林，找道家门主入门，再去堂主处选分堂。');
+  if (wasLow && S.lv >= SECT_LV && curCls().joinSect) sys('你已达 ' + SECT_LV + ' 级，可前往太虚之林、太虚之峰或太虚之谷拜入门派，再去堂主处选分堂。');
   save(); refresh();
   if (pages.length) showPages(pages);
 }
@@ -1175,10 +1166,12 @@ function talk(n) {
     else if (info.act === 'towerEnter') openTowerEnter();
     else if (info.act === 'fbEntry') openFbEntry(info);
     else if (info.act === 'towerTp') openTowerTp();
-    else if (info.act === 'joinSect') joinDaoTalk();
-    else if (info.act === 'pickHall') pickHallTalk(info.hall);
-    else if (info.act === 'joinMo') joinMoTalk();
-    else if (info.act === 'pickMoHall') pickMoHallTalk(info.hall);
+    else if (info.act === 'joinSect') joinSectTalk('dao', 'joinDao');
+    else if (info.act === 'pickHall') pickHallBySect('dao', info.hall);
+    else if (info.act === 'joinMo') joinSectTalk('mo', 'joinMo');
+    else if (info.act === 'pickMoHall') pickHallBySect('mo', info.hall);
+    else if (info.act === 'joinYy') joinSectTalk('yy', 'joinYy');
+    else if (info.act === 'pickYyHall') pickHallBySect('yy', info.hall);
     else if (info.act === 'arena') openModal('竞技场', '<p class="center">五对五模拟对战（不影响存档）。</p><p class="center"><button type="button" class="tbtn red" data-act="arena">上擂台</button>　<button type="button" class="tbtn" data-act="close">再看看</button></p>');
     else if (info.rest) { const st = stats(); if (S.hp < st.maxHp || S.mp < st.maxMp) { S.hp = st.maxHp; S.mp = st.maxMp; save(); refresh(); toast(info.restMsg || '歇了一会儿，气血法力回满'); } }
   });
@@ -1241,7 +1234,7 @@ function hopTo(target) {
 // 当前任务在这张地图上该去找谁：目标不在本图时，指向通往那张图的传送点
 function questTarget() {
   const q = currentQuest(); if (!q || !M) return null;
-  if (q.type === 'sect') return M.npcs.dao_menzhu || M.npcs.taixu_mo || null;
+  if (q.type === 'sect') return M.npcs.dao_menzhu || M.npcs.taixu_mo || M.npcs.taixu_yin || null;
   if (q.type === 'talk') return M.npcs[q.npc] || hopTo(mapOfNpc(q.npc));
   return M.list.find(a => a.sb === S.step) || hopTo(q.map);
 }
@@ -1274,7 +1267,7 @@ function questGo() {
   let t = questTarget();
   const q = currentQuest();
   if (!t && q?.type === 'sect') {
-    openModal(q.title, '<p class="center">' + q.summary + '</p><p class="center"><button type="button" class="tbtn red" data-act="sectTravel:taixuforest">去太虚之林·道家</button>　<button type="button" class="tbtn" data-act="sectTravel:taixupeak">去太虚之峰·墨家</button></p>');
+    openModal(q.title, '<p class="center">' + q.summary + '</p><p class="center"><button type="button" class="tbtn red" data-act="sectTravel:taixuforest">去太虚之林·道家</button>　<button type="button" class="tbtn" data-act="sectTravel:taixupeak">去太虚之峰·墨家</button>　<button type="button" class="tbtn" data-act="sectTravel:taixuvalley">去太虚之谷·阴阳家</button></p>');
     return;
   }
   if (!t) t = M.list.find(a => a.kind === 'portal');
@@ -1755,12 +1748,11 @@ function frame(now) {
 }
 
 // ============================================================ 战斗（回合制）
-// 站位：敌方在左上、我方在右下。每边后排最多 5 个人物、前排最多 5 只宠物，沿同一条斜线排开。
+// 站位：左右对阵（敌方在左朝右、我方在右朝左）。每边外列（后排）最多 5 个人物、内列（前排）最多 5 只宠物；前排略下错避免遮挡。
 // 每回合：主角选指令（其余单位自动）→ 全场按速度排序 → 依次出手 → 判断胜负
 const B = { active: false, mode: 'pve', units: [], player: null, round: 0, auto: false, stage: null, resolve: null, over: null, foe: null, picking: null, clock: null };
-const ROWS = { enemy: { person: { x: 235, y: 520 }, pet: { x: 312, y: 612 } }, ally: { pet: { x: 408, y: 768 }, person: { x: 485, y: 860 } } };
-const ROW_STEP = { x: 84, y: -42 };
-function slotPos(side, row, i, n) { const c = ROWS[side][row], k = i - (n - 1) / 2; return { x: c.x + ROW_STEP.x * k, y: c.y + ROW_STEP.y * k }; }
+const ROWS = { enemy: { person: { x: 108, y: 616 }, pet: { x: 226, y: 638 } }, ally: { pet: { x: 494, y: 638 }, person: { x: 612, y: 616 } } };
+function slotPos(side, row, i, n) { const c = ROWS[side][row], k = i - (n - 1) / 2, dy = n <= 3 ? 144 : 128; return { x: c.x, y: c.y + dy * k }; }
 const TURN_SECONDS = 30;
 
 // 某个等级的裸属性，再乘上角色自己的倍率
@@ -2324,7 +2316,7 @@ async function castPose(u, onRelease) {   // 施法动作：有逐帧施法图�
 function castFx(u, id) {                       // 出手者一侧：乐声起势
   const k = SKILL_FX[id]; if (!k) return;
   const ck = CAST_FX[id];
-  if (ck && AS.img['fxc_' + ck] && (ck === 'wave' || ck === 'mist' || ck === 'soul' || ck === 'chain')) { castSheet(ck, u, { face: u.side === 'ally' ? 1 : -1, dx: u.side === 'ally' ? -34 : 34, up: 1.6, w: ck === 'chain' ? 260 : 320 }); }
+  if (ck && AS.img['fxc_' + ck] && (ck === 'wave' || ck === 'mist' || ck === 'soul' || ck === 'chain')) { castSheet(ck, u, { face: u.side === 'ally' ? 1 : -1, dx: u.side === 'ally' ? -24 : 24, up: 0.95, w: ck === 'chain' ? 260 : 320 }); }
   ['wave', 'wave b', 'wave c'].forEach(c => fxAt(c, u, 800, 6));
 }
 // 高清光效：4×2 = 8 帧的精灵表（art-src/fx，图像生成重画），黑底，用 screen 混合叠在战场上；缺图时退回下面的代码绘制版
@@ -2412,7 +2404,8 @@ function startArena() {
   const build = (list, isAlly) => {
     const persons = [], pets = [];
     list.forEach(m => {
-      persons.push({ name: m.name, sprite: m.sprite, h: m.h || 126, ai: m.ai, aggro: m.aggro, me: !!m.me, stats: levelStats(L, m.mult) });
+      const spr = m.me && AS.size['b_' + ROLE.cls] ? 'b_' + ROLE.cls : m.sprite;
+      persons.push({ name: m.name, sprite: spr, h: m.h || 126, ai: m.ai, aggro: m.aggro, me: !!m.me, stats: levelStats(L, m.mult) });
       const pm = Object.assign({}, D.pet, m.pet.mult || {});
       pets.push({ name: m.pet.name, sprite: m.pet.sprite, h: m.pet.h, ai: m.pet.ai || 'attack', stats: levelStats(L, pm) });
     });
@@ -2659,7 +2652,7 @@ async function perform(u, act) {
   }
   if (s.heal || s.healPow || s.revive) {
     let relH; const releasedH = new Promise(r => { relH = r; });
-    const poseH = SKILL_FX[act.skill] ? castPose(u, relH) : (relH(), null);
+    const poseH = (SKILL_FX[act.skill] || hasBc(u)) ? castPose(u, relH) : (relH(), null);
     await releasedH;
     const mates = B.units.filter(x => x.side === u.side), lowest = () => mates.filter(x => x.alive).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0] || u;
     if (s.revive) {
@@ -2716,7 +2709,7 @@ async function perform(u, act) {
   const cue = PET_CUES[act.skill];
   if (pseq && act.skill === 'ss_ts') soulWindup(u, t0, () => released);
   if (pseq && cue) petCharge(u, t0, cue, () => released);
-  const poseA = pseq ? petPlay(u, pseq, relA, act.skill === 'ss_ts' ? 1.65 : petWindupScale(u, pseq, cue)) : (music || (s.melee && hasBc(u))) ? castPose(u, relA) : (relA(), null);
+  const poseA = pseq ? petPlay(u, pseq, relA, act.skill === 'ss_ts' ? 1.65 : petWindupScale(u, pseq, cue)) : (music || hasBc(u)) ? castPose(u, relA) : (relA(), null);
   await releasedA;
   if (!music) { if (s.fire || magic) SND.release(); else SND.slash(); }
   let anyCrit = false, anyHit = false;
@@ -2896,7 +2889,7 @@ function enterGame(role, serverName) {
   if (sectExpDeficit() > 0) { S.lv = SECT_LV; S.exp = 0; S.hp = null; S.mp = null; }
   const c = D.classes[role.cls];
   setPlayerLook(role.cls);
-  const sectTxt = c.joinSect && role.sect ? (role.sect === 'mo' ? '墨家' : '道家') : clsName(c);
+  const sectTxt = c.joinSect && role.sect ? (SECT_NAMES[role.sect] || '道家') : clsName(c);
   player.name = role.name; player.title = '【' + sectTxt + '】'; drawTag(player);
   $('hudName').textContent = role.name; $('hudSect').textContent = sectTxt; $('hudFace').src = IMG(AS.img['head_' + role.cls] ? 'head_' + role.cls : 'head_player');
   $('btns').querySelectorAll('.dot').forEach(x => { x.hidden = !!(S.gift && S.ssGift); });

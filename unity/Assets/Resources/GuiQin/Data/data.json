@@ -1581,6 +1581,350 @@
      "always"
     ]
    ]
+  },
+  "yy_ym": {
+   "hidden": true,
+   "name": "幽冥",
+   "sect": "阴阳家",
+   "gender": "f",
+   "role": "近战 · 刺杀",
+   "weapon": "双头月牙刃",
+   "desc": "阴阳家幽冥堂，淬毒影袭、断脉收割、凝钢自保，擅长盯紧流血目标连环追击。",
+   "stats": {
+    "攻击": 5,
+    "防御": 3,
+    "速度": 4,
+    "法术": 1,
+    "气血": 3
+   },
+   "mod": {
+    "atk": 1.25,
+    "matk": 0.7,
+    "def": 1,
+    "mdef": 0.95,
+    "hp": 1.05,
+    "mp": 1
+   },
+   "heart": {
+    "name": "幽冥经",
+    "desc": "每级提升物攻 3 点、速度 1 点（原作：力量、敏捷成长）",
+    "perLv": {
+     "atk": 3,
+     "spd": 1
+    }
+   },
+   "skills": [
+    "cuidu_ym",
+    "yangsha_ym",
+    "yingxi",
+    "duanmai",
+    "ninggang"
+   ],
+   "auto": [
+    [
+     "ninggang",
+     "selfHurt"
+    ],
+    [
+     "duanmai",
+     "bleeding"
+    ],
+    [
+     "yingxi",
+     "noVuln"
+    ],
+    [
+     "yangsha_ym",
+     "fast"
+    ],
+    [
+     "cuidu_ym",
+     "always"
+    ]
+   ]
+  },
+  "yy_lc": {
+   "hidden": true,
+   "name": "罗刹",
+   "sect": "阴阳家",
+   "gender": "f",
+   "role": "近战 · 毒蛊",
+   "weapon": "四角飞刃",
+   "desc": "阴阳家罗刹堂，群体扬沙、巫蛊迷神与深毒流血并重，以诡谲控场与破防见长。",
+   "stats": {
+    "攻击": 4,
+    "防御": 2,
+    "速度": 5,
+    "法术": 2,
+    "气血": 3
+   },
+   "mod": {
+    "atk": 1.15,
+    "matk": 0.85,
+    "def": 0.9,
+    "mdef": 1,
+    "hp": 1,
+    "mp": 1.05
+   },
+   "heart": {
+    "name": "罗刹经",
+    "desc": "每级提升速度 2 点、物攻 2 点（原作：敏捷、力量成长）",
+    "perLv": {
+     "spd": 2,
+     "atk": 2
+    }
+   },
+   "skills": [
+    "cuidu_lc",
+    "yangsha_lc",
+    "wugu",
+    "mishen",
+    "suihun"
+   ],
+   "auto": [
+    [
+     "suihun",
+     "bleeding"
+    ],
+    [
+     "wugu",
+     "noVuln"
+    ],
+    [
+     "mishen",
+     "many"
+    ],
+    [
+     "yangsha_lc",
+     "many"
+    ],
+    [
+     "cuidu_lc",
+     "always"
+    ]
+   ]
+  },
+  "yy_dz": {
+   "name": "阴阳弟子",
+   "gender": "f",
+   "role": "近战 · 毒刃",
+   "weapon": "飞刃",
+   "joinSect": [
+    "yy_ym",
+    "yy_lc"
+   ],
+   "desc": "已拜入阴阳家、尚未选分堂的弟子。去幽冥堂主或罗刹堂主处选定分堂。",
+   "stats": {
+    "攻击": 3,
+    "防御": 3,
+    "速度": 3,
+    "法术": 3,
+    "气血": 3
+   },
+   "sect": "阴阳家",
+   "hidden": true,
+   "skills": [
+    "cuidu_fz",
+    "yangsha_fz"
+   ],
+   "mod": {
+    "atk": 1.1,
+    "matk": 0.85,
+    "def": 0.95,
+    "mdef": 1,
+    "hp": 1.05,
+    "mp": 1
+   },
+   "heart": {
+    "name": "阴阳家心法",
+    "desc": "每级提升物攻 2 点、速度 1 点",
+    "perLv": {
+     "atk": 2,
+     "spd": 1
+    }
+   },
+   "auto": [
+    [
+     "yangsha_fz",
+     "fast"
+    ],
+    [
+     "cuidu_fz",
+     "always"
+    ]
+   ]
+  },
+  "yy_ym_m": {
+   "hidden": true,
+   "name": "幽冥",
+   "sect": "阴阳家",
+   "gender": "m",
+   "role": "近战 · 刺杀",
+   "weapon": "双头月牙刃",
+   "desc": "阴阳家幽冥堂，淬毒影袭、断脉收割、凝钢自保，擅长盯紧流血目标连环追击。",
+   "stats": {
+    "攻击": 5,
+    "防御": 3,
+    "速度": 4,
+    "法术": 1,
+    "气血": 3
+   },
+   "mod": {
+    "atk": 1.25,
+    "matk": 0.7,
+    "def": 1,
+    "mdef": 0.95,
+    "hp": 1.05,
+    "mp": 1
+   },
+   "heart": {
+    "name": "幽冥经",
+    "desc": "每级提升物攻 3 点、速度 1 点（原作：力量、敏捷成长）",
+    "perLv": {
+     "atk": 3,
+     "spd": 1
+    }
+   },
+   "skills": [
+    "cuidu_ym",
+    "yangsha_ym",
+    "yingxi",
+    "duanmai",
+    "ninggang"
+   ],
+   "auto": [
+    [
+     "ninggang",
+     "selfHurt"
+    ],
+    [
+     "duanmai",
+     "bleeding"
+    ],
+    [
+     "yingxi",
+     "noVuln"
+    ],
+    [
+     "yangsha_ym",
+     "fast"
+    ],
+    [
+     "cuidu_ym",
+     "always"
+    ]
+   ]
+  },
+  "yy_lc_m": {
+   "hidden": true,
+   "name": "罗刹",
+   "sect": "阴阳家",
+   "gender": "m",
+   "role": "近战 · 毒蛊",
+   "weapon": "四角飞刃",
+   "desc": "阴阳家罗刹堂，群体扬沙、巫蛊迷神与深毒流血并重，以诡谲控场与破防见长。",
+   "stats": {
+    "攻击": 4,
+    "防御": 2,
+    "速度": 5,
+    "法术": 2,
+    "气血": 3
+   },
+   "mod": {
+    "atk": 1.15,
+    "matk": 0.85,
+    "def": 0.9,
+    "mdef": 1,
+    "hp": 1,
+    "mp": 1.05
+   },
+   "heart": {
+    "name": "罗刹经",
+    "desc": "每级提升速度 2 点、物攻 2 点（原作：敏捷、力量成长）",
+    "perLv": {
+     "spd": 2,
+     "atk": 2
+    }
+   },
+   "skills": [
+    "cuidu_lc",
+    "yangsha_lc",
+    "wugu",
+    "mishen",
+    "suihun"
+   ],
+   "auto": [
+    [
+     "suihun",
+     "bleeding"
+    ],
+    [
+     "wugu",
+     "noVuln"
+    ],
+    [
+     "mishen",
+     "many"
+    ],
+    [
+     "yangsha_lc",
+     "many"
+    ],
+    [
+     "cuidu_lc",
+     "always"
+    ]
+   ]
+  },
+  "yy_dz_m": {
+   "name": "阴阳弟子",
+   "gender": "m",
+   "role": "近战 · 毒刃",
+   "weapon": "飞刃",
+   "joinSect": [
+    "yy_ym_m",
+    "yy_lc_m"
+   ],
+   "desc": "已拜入阴阳家、尚未选分堂的弟子。去幽冥堂主或罗刹堂主处选定分堂。",
+   "stats": {
+    "攻击": 3,
+    "防御": 3,
+    "速度": 3,
+    "法术": 3,
+    "气血": 3
+   },
+   "sect": "阴阳家",
+   "hidden": true,
+   "skills": [
+    "cuidu_fz",
+    "yangsha_fz"
+   ],
+   "mod": {
+    "atk": 1.1,
+    "matk": 0.85,
+    "def": 0.95,
+    "mdef": 1,
+    "hp": 1.05,
+    "mp": 1
+   },
+   "heart": {
+    "name": "阴阳家心法",
+    "desc": "每级提升物攻 2 点、速度 1 点",
+    "perLv": {
+     "atk": 2,
+     "spd": 1
+    }
+   },
+   "auto": [
+    [
+     "yangsha_fz",
+     "fast"
+    ],
+    [
+     "cuidu_fz",
+     "always"
+    ]
+   ]
   }
  },
  "items": {
@@ -2671,6 +3015,147 @@
    "lv": 10,
    "desc": "挫骨重击，损失 4% 气血；按伤害的 30% 吸取气血。"
   },
+  "cuidu_fz": {
+   "name": "淬毒",
+   "mp": 35,
+   "power": 1.05,
+   "target": "one",
+   "melee": true,
+   "bleed": {
+    "turns": 2,
+    "pct": 0.04
+   },
+   "lv": 1,
+   "desc": "凝毒于兵刃，重击一名敌人并使其流血 2 回合（每回合损失 4% 气血）。"
+  },
+  "yangsha_fz": {
+   "name": "扬沙",
+   "mp": 45,
+   "power": 0.85,
+   "target": "one",
+   "melee": true,
+   "slow": 2,
+   "cd": 1,
+   "lv": 1,
+   "desc": "扬起幽沙袭敌，伤害单体并使目标 2 回合内速度与闪避下降。"
+  },
+  "cuidu_ym": {
+   "name": "淬毒",
+   "mp": 35,
+   "power": 1.15,
+   "target": "one",
+   "melee": true,
+   "lifesteal": 0.15,
+   "bleed": {
+    "turns": 2,
+    "pct": 0.05
+   },
+   "lv": 1,
+   "desc": "以幽冥毒刃击伤敌方单体并吸取 15% 气血，附带 2 回合流血。"
+  },
+  "yangsha_ym": {
+   "name": "扬沙",
+   "mp": 50,
+   "power": 0.9,
+   "target": "one",
+   "melee": true,
+   "slow": 2,
+   "defDown": 0.2,
+   "cd": 2,
+   "lv": 3,
+   "desc": "扬沙迷目，降低目标速度、闪避与 20% 防御，冷却 2 回合。"
+  },
+  "yingxi": {
+   "name": "影袭",
+   "mp": 65,
+   "power": 1.45,
+   "target": "one",
+   "melee": true,
+   "vuln": 2,
+   "lv": 5,
+   "desc": "自暗影突袭单体，造成高额伤害并使目标 2 回合内受伤 +30%。"
+  },
+  "duanmai": {
+   "name": "断脉",
+   "mp": 75,
+   "power": 1.25,
+   "vsBleed": 1.75,
+   "target": "one",
+   "melee": true,
+   "lv": 8,
+   "desc": "专断敌方经脉，对流血目标伤害 ×1.75。"
+  },
+  "ninggang": {
+   "name": "凝钢诀",
+   "mp": 95,
+   "target": "self",
+   "heal": 0.15,
+   "cleanse": true,
+   "shield": 3,
+   "cd": 2,
+   "lv": 10,
+   "desc": "凝气护体，回复 15% 气血、净化负面并获得 3 回合护盾（受伤 -30%）。"
+  },
+  "cuidu_lc": {
+   "name": "淬毒",
+   "mp": 35,
+   "power": 1.1,
+   "target": "one",
+   "melee": true,
+   "bleed": {
+    "turns": 3,
+    "pct": 0.06
+   },
+   "lv": 1,
+   "desc": "飞刃淬毒直击单体，并使其流血 3 回合（每回合损失 6% 气血）。"
+  },
+  "yangsha_lc": {
+   "name": "扬沙",
+   "mp": 55,
+   "power": 0.7,
+   "target": "one",
+   "hits": 3,
+   "melee": true,
+   "slow": 2,
+   "cd": 2,
+   "lv": 3,
+   "desc": "扬沙蔽影袭击最多 3 名敌人，并使其 2 回合内速度与闪避下降。"
+  },
+  "wugu": {
+   "name": "巫蛊傀儡",
+   "mp": 65,
+   "power": 1.05,
+   "target": "one",
+   "melee": true,
+   "mark": 2,
+   "vuln": 2,
+   "cd": 2,
+   "lv": 5,
+   "desc": "种下巫蛊印记，使目标魔化且 2 回合内受伤 +30%。"
+  },
+  "mishen": {
+   "name": "迷神蛊",
+   "mp": 80,
+   "power": 0.85,
+   "target": "one",
+   "hits": 3,
+   "melee": true,
+   "defDown": 0.25,
+   "cd": 2,
+   "lv": 8,
+   "desc": "蛊雾迷神，波及最多 3 名敌人并降低其 25% 防御，冷却 2 回合。"
+  },
+  "suihun": {
+   "name": "碎魂",
+   "mp": 85,
+   "power": 1.35,
+   "vsBleed": 1.75,
+   "vsMark": 1.4,
+   "target": "one",
+   "melee": true,
+   "lv": 10,
+   "desc": "碎魂绝杀：对流血目标伤害 ×1.75，对魔化目标额外 ×1.4。"
+  },
   "dangmo_ty": {
    "name": "荡魔曲",
    "mp": 40,
@@ -2922,29 +3407,97 @@
  ],
  "battleFacing": {
   "left": [
-   "boar",
-   "boss",
-   "grunt",
-   "kk_npc_zhw",
-   "wolf"
+   "b_player",
+   "b_axiu",
+   "b_girl",
+   "b_yan",
+   "b_wuchen",
+   "b_novice_f",
+   "b_novice_m",
+   "b_dao_dz",
+   "b_dao_dz_m",
+   "b_dao_ty",
+   "b_dao_ty_m",
+   "b_dao_qm",
+   "b_dao_qm_m",
+   "b_mo_dz",
+   "b_mo_dz_m",
+   "b_mo_ms",
+   "b_mo_ms_m",
+   "b_mo_dj",
+   "b_mo_dj_m",
+   "b_yy_dz",
+   "b_yy_dz_m",
+   "b_yy_ym",
+   "b_yy_ym_m",
+   "b_yy_lc",
+   "b_yy_lc_m",
+   "f_healer",
+   "f_tao",
+   "f_sword",
+   "f_blade",
+   "f_spear",
+   "b_fox",
+   "b_deer",
+   "b_rabbit",
+   "b_hawk",
+   "b_tiger",
+   "b_ss_bs20",
+   "b_ss_1221",
+   "b_ss_1222",
+   "b_ss_1223",
+   "b_ss_1224",
+   "b_ss_1225",
+   "b_ss_1226",
+   "b_ss_1227"
   ],
   "right": [
-   "f_blade",
-   "f_crane",
-   "f_dragon",
-   "f_healer",
+   "boar",
+   "boss",
+   "dummy",
+   "grunt",
+   "wolf",
+   "fox",
    "f_mystery",
-   "f_panda",
-   "f_panther",
-   "f_spear",
-   "f_sword",
-   "f_tao",
    "f_tortoise",
-   "kk_mon_100004",
-   "kk_mon_30005",
+   "f_crane",
+   "f_panther",
+   "f_panda",
+   "f_dragon",
+   "kk_mon_npc_zhw",
+   "kk_mon_16069",
+   "kk_mon_30009",
+   "kk_mon_16067",
+   "kk_mon_60007",
+   "kk_mon_16076",
+   "kk_mon_20002",
+   "kk_mon_16066",
+   "kk_mon_20003",
+   "kk_mon_16080",
    "kk_mon_40010",
-   "kk_mon_50008",
+   "kk_mon_100004",
    "kk_mon_60009",
+   "kk_mon_30005",
+   "kk_mon_60010",
+   "kk_mon_50008",
+   "kk_mon_bs02",
+   "kk_mon_bs03",
+   "kk_mon_bs05",
+   "kk_mon_18833",
+   "kk_mon_18835",
+   "kk_mon_18836",
+   "kk_mon_18837",
+   "kk_mon_18838",
+   "kk_mon_bs04",
+   "kk_mon_bs10",
+   "kk_mon_xz01",
+   "kk_mon_xz04",
+   "kk_mon_1014",
+   "kk_mon_35932",
+   "kk_mon_xz15",
+   "kk_mon_ty27",
+   "kk_mon_60012",
+   "kk_mon_60002",
    "kk_npc16066",
    "kk_npc60",
    "kk_npc65_bs08"
@@ -2954,7 +3507,7 @@
   "dummy": {
    "name": "木桩",
    "sprite": "dummy",
-   "h": 110,
+   "h": 108,
    "hp": 420,
    "atk": 28,
    "def": 8,
@@ -2967,7 +3520,7 @@
    "name": "野猪",
    "sprite": "boar",
    "pet": true,
-   "h": 78,
+   "h": 82,
    "hp": 360,
    "atk": 82,
    "def": 14,
@@ -3006,7 +3559,7 @@
    "name": "野狼",
    "sprite": "wolf",
    "pet": true,
-   "h": 72,
+   "h": 78,
    "hp": 580,
    "atk": 180,
    "def": 15,
@@ -3023,7 +3576,7 @@
   "boss": {
    "name": "山贼头目",
    "sprite": "boss",
-   "h": 150,
+   "h": 146,
    "hp": 4000,
    "atk": 255,
    "def": 70,
@@ -3044,7 +3597,7 @@
   },
   "zhw": {
    "name": "展护卫",
-   "sprite": "kk_npc_zhw",
+   "sprite": "kk_mon_npc_zhw",
    "h": 118,
    "hp": 520,
    "atk": 62,
@@ -3057,8 +3610,8 @@
   },
   "xinmo": {
    "name": "心魔",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_16069",
+   "h": 118,
    "hp": 760,
    "atk": 78,
    "def": 18,
@@ -3093,8 +3646,8 @@
   },
   "worm": {
    "name": "食尸虫",
-   "sprite": "f_tortoise",
-   "h": 62,
+   "sprite": "kk_mon_30009",
+   "h": 74,
    "hp": 380,
    "atk": 84,
    "def": 16,
@@ -3111,8 +3664,8 @@
   },
   "xieyue": {
    "name": "邪月",
-   "sprite": "boss",
-   "h": 150,
+   "sprite": "kk_mon_16067",
+   "h": 148,
    "hp": 1900,
    "atk": 150,
    "def": 38,
@@ -3133,8 +3686,8 @@
   },
   "tiger": {
    "name": "利爪幼虎",
-   "sprite": "f_panther",
-   "h": 70,
+   "sprite": "kk_mon_60007",
+   "h": 74,
    "hp": 520,
    "atk": 126,
    "def": 22,
@@ -3151,7 +3704,7 @@
   },
   "hanxin": {
    "name": "韩信",
-   "sprite": "f_spear",
+   "sprite": "kk_mon_16076",
    "h": 136,
    "hp": 2300,
    "atk": 176,
@@ -3169,8 +3722,8 @@
   },
   "snake": {
    "name": "双头毒蛇",
-   "sprite": "f_dragon",
-   "h": 80,
+   "sprite": "kk_mon_20002",
+   "h": 84,
    "hp": 640,
    "atk": 150,
    "def": 26,
@@ -3187,8 +3740,8 @@
   },
   "shadow": {
    "name": "暗影魔将",
-   "sprite": "grunt",
-   "h": 128,
+   "sprite": "kk_mon_16066",
+   "h": 136,
    "hp": 3100,
    "atk": 204,
    "def": 54,
@@ -3205,8 +3758,8 @@
   },
   "mengyuan": {
    "name": "梦渊尸魔",
-   "sprite": "boss",
-   "h": 156,
+   "sprite": "kk_mon_20003",
+   "h": 140,
    "hp": 3600,
    "atk": 226,
    "def": 60,
@@ -3227,7 +3780,7 @@
   },
   "tianxing": {
    "name": "天星子的幻影",
-   "sprite": "f_tao",
+   "sprite": "kk_mon_16080",
    "h": 136,
    "hp": 4000,
    "atk": 240,
@@ -3321,8 +3874,8 @@
   },
   "zy_guihun": {
    "name": "游离鬼魂",
-   "sprite": "kk_mon_40010",
-   "h": 96,
+   "sprite": "kk_mon_60010",
+   "h": 104,
    "hp": 10064,
    "atk": 450,
    "def": 144,
@@ -3356,8 +3909,8 @@
   },
   "zy_shihun": {
    "name": "噬魂魔将",
-   "sprite": "kk_npc65_bs08",
-   "h": 150,
+   "sprite": "kk_mon_bs02",
+   "h": 146,
    "hp": 24154,
    "atk": 562,
    "def": 173,
@@ -3382,7 +3935,7 @@
   },
   "zy_moshuai": {
    "name": "魔帅",
-   "sprite": "kk_npc16066",
+   "sprite": "kk_mon_bs03",
    "h": 150,
    "hp": 24154,
    "atk": 562,
@@ -3408,8 +3961,8 @@
   },
   "zy_zhenmo": {
    "name": "太古真魔",
-   "sprite": "kk_npc60",
-   "h": 170,
+   "sprite": "kk_mon_bs05",
+   "h": 166,
    "hp": 25680,
    "atk": 592,
    "def": 182,
@@ -3434,9 +3987,9 @@
   },
   "blxt_m1": {
    "name": "火灵",
-   "sprite": "boar",
+   "sprite": "kk_mon_1014",
    "pet": true,
-   "h": 70,
+   "h": 76,
    "hp": 416,
    "atk": 69,
    "def": 20,
@@ -3447,9 +4000,9 @@
   },
   "blxt_m2": {
    "name": "云灵",
-   "sprite": "wolf",
+   "sprite": "kk_mon_35932",
    "pet": true,
-   "h": 70,
+   "h": 76,
    "hp": 976,
    "atk": 100,
    "def": 32,
@@ -3460,9 +4013,9 @@
   },
   "blxt_m3": {
    "name": "幽灵",
-   "sprite": "f_tortoise",
+   "sprite": "kk_mon_40010",
    "pet": true,
-   "h": 70,
+   "h": 76,
    "hp": 1536,
    "atk": 131,
    "def": 45,
@@ -3473,9 +4026,9 @@
   },
   "blxt_m4": {
    "name": "阴阳灵",
-   "sprite": "f_dragon",
+   "sprite": "kk_mon_xz15",
    "pet": true,
-   "h": 70,
+   "h": 76,
    "hp": 2096,
    "atk": 163,
    "def": 57,
@@ -3486,9 +4039,9 @@
   },
   "blxt_m5": {
    "name": "星灵",
-   "sprite": "boar",
+   "sprite": "kk_mon_ty27",
    "pet": true,
-   "h": 70,
+   "h": 76,
    "hp": 2656,
    "atk": 194,
    "def": 70,
@@ -3499,9 +4052,9 @@
   },
   "blxt_m6": {
    "name": "金灵",
-   "sprite": "wolf",
+   "sprite": "kk_mon_60012",
    "pet": true,
-   "h": 70,
+   "h": 76,
    "hp": 3216,
    "atk": 225,
    "def": 83,
@@ -3512,9 +4065,9 @@
   },
   "blxt_m7": {
    "name": "混沌灵",
-   "sprite": "f_dragon",
+   "sprite": "kk_mon_60002",
    "pet": true,
-   "h": 70,
+   "h": 76,
    "hp": 3776,
    "atk": 256,
    "def": 95,
@@ -3525,8 +4078,8 @@
   },
   "blxt_1": {
    "name": "离火剑",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_18835",
+   "h": 126,
    "hp": 1040,
    "atk": 115,
    "def": 28,
@@ -3543,8 +4096,8 @@
   },
   "blxt_2": {
    "name": "散瘟鞭",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_18836",
+   "h": 126,
    "hp": 1180,
    "atk": 120,
    "def": 30,
@@ -3561,8 +4114,8 @@
   },
   "blxt_3": {
    "name": "落宝金钱",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_18837",
+   "h": 126,
    "hp": 1320,
    "atk": 126,
    "def": 31,
@@ -3579,8 +4132,8 @@
   },
   "blxt_4": {
    "name": "列瘟印",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18838",
+   "h": 126,
    "hp": 1460,
    "atk": 131,
    "def": 33,
@@ -3597,8 +4150,8 @@
   },
   "blxt_5": {
    "name": "紫金铃",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_bs10",
+   "h": 126,
    "hp": 1600,
    "atk": 136,
    "def": 35,
@@ -3615,8 +4168,8 @@
   },
   "blxt_6": {
    "name": "撞心杵",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_xz01",
+   "h": 126,
    "hp": 1740,
    "atk": 141,
    "def": 37,
@@ -3633,8 +4186,8 @@
   },
   "blxt_7": {
    "name": "风火轮",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_xz04",
+   "h": 126,
    "hp": 1880,
    "atk": 146,
    "def": 39,
@@ -3651,8 +4204,8 @@
   },
   "blxt_8": {
    "name": "酱油瓶",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18833",
+   "h": 126,
    "hp": 2020,
    "atk": 152,
    "def": 40,
@@ -3669,8 +4222,8 @@
   },
   "blxt_9": {
    "name": "乾坤针",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_18835",
+   "h": 126,
    "hp": 2160,
    "atk": 157,
    "def": 42,
@@ -3687,8 +4240,8 @@
   },
   "blxt_10": {
    "name": "斩仙飞刀",
-   "sprite": "boss",
-   "h": 150,
+   "sprite": "kk_mon_bs04",
+   "h": 152,
    "hp": 5520,
    "atk": 203,
    "def": 53,
@@ -3713,8 +4266,8 @@
   },
   "blxt_11": {
    "name": "风袋",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_18837",
+   "h": 126,
    "hp": 2440,
    "atk": 167,
    "def": 46,
@@ -3731,8 +4284,8 @@
   },
   "blxt_12": {
    "name": "梅花镖",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18838",
+   "h": 126,
    "hp": 2580,
    "atk": 172,
    "def": 48,
@@ -3749,8 +4302,8 @@
   },
   "blxt_13": {
    "name": "六根清净竹",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_bs10",
+   "h": 126,
    "hp": 2720,
    "atk": 178,
    "def": 49,
@@ -3767,8 +4320,8 @@
   },
   "blxt_14": {
    "name": "雾露乾坤网",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_xz01",
+   "h": 126,
    "hp": 2860,
    "atk": 183,
    "def": 51,
@@ -3785,8 +4338,8 @@
   },
   "blxt_15": {
    "name": "戳目珠",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_xz04",
+   "h": 126,
    "hp": 3000,
    "atk": 188,
    "def": 53,
@@ -3803,8 +4356,8 @@
   },
   "blxt_16": {
    "name": "照妖鉴",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18833",
+   "h": 126,
    "hp": 3140,
    "atk": 193,
    "def": 55,
@@ -3821,8 +4374,8 @@
   },
   "blxt_17": {
    "name": "长生根",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_18835",
+   "h": 126,
    "hp": 3280,
    "atk": 198,
    "def": 57,
@@ -3839,8 +4392,8 @@
   },
   "blxt_18": {
    "name": "伤不旗",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_18836",
+   "h": 126,
    "hp": 3420,
    "atk": 204,
    "def": 58,
@@ -3857,8 +4410,8 @@
   },
   "blxt_19": {
    "name": "逆鳞枪",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_18837",
+   "h": 126,
    "hp": 3560,
    "atk": 209,
    "def": 60,
@@ -3875,8 +4428,8 @@
   },
   "blxt_20": {
    "name": "宝莲灯",
-   "sprite": "boss",
-   "h": 150,
+   "sprite": "kk_mon_bs04",
+   "h": 152,
    "hp": 8880,
    "atk": 268,
    "def": 74,
@@ -3901,8 +4454,8 @@
   },
   "blxt_21": {
    "name": "万里起云烟",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_bs10",
+   "h": 126,
    "hp": 3840,
    "atk": 219,
    "def": 64,
@@ -3919,8 +4472,8 @@
   },
   "blxt_22": {
    "name": "钻心钉",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_xz01",
+   "h": 126,
    "hp": 3980,
    "atk": 224,
    "def": 66,
@@ -3937,8 +4490,8 @@
   },
   "blxt_23": {
    "name": "万鸦壶",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_xz04",
+   "h": 126,
    "hp": 4120,
    "atk": 230,
    "def": 67,
@@ -3955,8 +4508,8 @@
   },
   "blxt_24": {
    "name": "紫金钵",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18833",
+   "h": 126,
    "hp": 4260,
    "atk": 235,
    "def": 69,
@@ -3973,8 +4526,8 @@
   },
   "blxt_25": {
    "name": "定风珠",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_18835",
+   "h": 126,
    "hp": 4400,
    "atk": 240,
    "def": 71,
@@ -3991,8 +4544,8 @@
   },
   "blxt_26": {
    "name": "魔神甲",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_18836",
+   "h": 126,
    "hp": 4540,
    "atk": 245,
    "def": 73,
@@ -4009,8 +4562,8 @@
   },
   "blxt_27": {
    "name": "穿天弩",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_18837",
+   "h": 126,
    "hp": 4680,
    "atk": 250,
    "def": 75,
@@ -4027,8 +4580,8 @@
   },
   "blxt_28": {
    "name": "咆哮梯",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18838",
+   "h": 126,
    "hp": 4820,
    "atk": 256,
    "def": 76,
@@ -4045,8 +4598,8 @@
   },
   "blxt_29": {
    "name": "金光锉",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_bs10",
+   "h": 126,
    "hp": 4960,
    "atk": 261,
    "def": 78,
@@ -4063,8 +4616,8 @@
   },
   "blxt_30": {
    "name": "五行旗",
-   "sprite": "boss",
-   "h": 150,
+   "sprite": "kk_mon_bs04",
+   "h": 152,
    "hp": 12240,
    "atk": 333,
    "def": 96,
@@ -4089,8 +4642,8 @@
   },
   "blxt_31": {
    "name": "乱心尘",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_xz04",
+   "h": 126,
    "hp": 5240,
    "atk": 271,
    "def": 82,
@@ -4107,8 +4660,8 @@
   },
   "blxt_32": {
    "name": "阴阳二气瓶",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18833",
+   "h": 126,
    "hp": 5380,
    "atk": 276,
    "def": 84,
@@ -4125,8 +4678,8 @@
   },
   "blxt_33": {
    "name": "劈地珠",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_18835",
+   "h": 126,
    "hp": 5520,
    "atk": 282,
    "def": 85,
@@ -4143,8 +4696,8 @@
   },
   "blxt_34": {
    "name": "杏黄旗",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_18836",
+   "h": 126,
    "hp": 5660,
    "atk": 287,
    "def": 87,
@@ -4161,8 +4714,8 @@
   },
   "blxt_35": {
    "name": "阴阳刃",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_18837",
+   "h": 126,
    "hp": 5800,
    "atk": 292,
    "def": 89,
@@ -4179,8 +4732,8 @@
   },
   "blxt_36": {
    "name": "穿心锁",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18838",
+   "h": 126,
    "hp": 5940,
    "atk": 297,
    "def": 91,
@@ -4197,8 +4750,8 @@
   },
   "blxt_37": {
    "name": "三尖两刃枪",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_bs10",
+   "h": 126,
    "hp": 6080,
    "atk": 302,
    "def": 93,
@@ -4215,8 +4768,8 @@
   },
   "blxt_38": {
    "name": "浮云",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_xz01",
+   "h": 126,
    "hp": 6220,
    "atk": 308,
    "def": 94,
@@ -4233,8 +4786,8 @@
   },
   "blxt_39": {
    "name": "金霞冠",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_xz04",
+   "h": 126,
    "hp": 6360,
    "atk": 313,
    "def": 96,
@@ -4251,8 +4804,8 @@
   },
   "blxt_40": {
    "name": "伏羲琴",
-   "sprite": "boss",
-   "h": 150,
+   "sprite": "kk_mon_bs04",
+   "h": 152,
    "hp": 15600,
    "atk": 398,
    "def": 118,
@@ -4277,8 +4830,8 @@
   },
   "blxt_41": {
    "name": "落魂钟",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_18835",
+   "h": 126,
    "hp": 6640,
    "atk": 323,
    "def": 100,
@@ -4295,8 +4848,8 @@
   },
   "blxt_42": {
    "name": "焰光旗",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_18836",
+   "h": 126,
    "hp": 6780,
    "atk": 328,
    "def": 102,
@@ -4313,8 +4866,8 @@
   },
   "blxt_43": {
    "name": "化血神刀",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_18837",
+   "h": 126,
    "hp": 6920,
    "atk": 334,
    "def": 103,
@@ -4331,8 +4884,8 @@
   },
   "blxt_44": {
    "name": "日月珠",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18838",
+   "h": 126,
    "hp": 7060,
    "atk": 339,
    "def": 105,
@@ -4349,8 +4902,8 @@
   },
   "blxt_45": {
    "name": "定海珠",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_bs10",
+   "h": 126,
    "hp": 7200,
    "atk": 344,
    "def": 107,
@@ -4367,8 +4920,8 @@
   },
   "blxt_46": {
    "name": "破军",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_xz01",
+   "h": 126,
    "hp": 7340,
    "atk": 349,
    "def": 109,
@@ -4385,8 +4938,8 @@
   },
   "blxt_47": {
    "name": "开天珠",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_xz04",
+   "h": 126,
    "hp": 7480,
    "atk": 354,
    "def": 111,
@@ -4403,8 +4956,8 @@
   },
   "blxt_48": {
    "name": "混元锤",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18833",
+   "h": 126,
    "hp": 7620,
    "atk": 360,
    "def": 112,
@@ -4421,8 +4974,8 @@
   },
   "blxt_49": {
    "name": "火星帖",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_18835",
+   "h": 126,
    "hp": 7760,
    "atk": 365,
    "def": 114,
@@ -4439,8 +4992,8 @@
   },
   "blxt_50": {
    "name": "翻天印",
-   "sprite": "boss",
-   "h": 150,
+   "sprite": "kk_mon_bs04",
+   "h": 152,
    "hp": 18960,
    "atk": 463,
    "def": 139,
@@ -4465,8 +5018,8 @@
   },
   "blxt_51": {
    "name": "四象塔",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_18837",
+   "h": 126,
    "hp": 8040,
    "atk": 375,
    "def": 118,
@@ -4483,8 +5036,8 @@
   },
   "blxt_52": {
    "name": "天荡",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18838",
+   "h": 126,
    "hp": 8180,
    "atk": 380,
    "def": 120,
@@ -4501,8 +5054,8 @@
   },
   "blxt_53": {
    "name": "降魔杵",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_bs10",
+   "h": 126,
    "hp": 8320,
    "atk": 386,
    "def": 121,
@@ -4519,8 +5072,8 @@
   },
   "blxt_54": {
    "name": "乾坤圈",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_xz01",
+   "h": 126,
    "hp": 8460,
    "atk": 391,
    "def": 123,
@@ -4537,8 +5090,8 @@
   },
   "blxt_55": {
    "name": "如意乾坤袋",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_xz04",
+   "h": 126,
    "hp": 8600,
    "atk": 396,
    "def": 125,
@@ -4555,8 +5108,8 @@
   },
   "blxt_56": {
    "name": "捆仙绳",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18833",
+   "h": 126,
    "hp": 8740,
    "atk": 401,
    "def": 127,
@@ -4573,8 +5126,8 @@
   },
   "blxt_57": {
    "name": "招妖幡",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_18835",
+   "h": 126,
    "hp": 8880,
    "atk": 406,
    "def": 129,
@@ -4591,8 +5144,8 @@
   },
   "blxt_58": {
    "name": "杯具",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_18836",
+   "h": 126,
    "hp": 9020,
    "atk": 412,
    "def": 130,
@@ -4609,8 +5162,8 @@
   },
   "blxt_59": {
    "name": "水火锋",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_18837",
+   "h": 126,
    "hp": 9160,
    "atk": 417,
    "def": 132,
@@ -4627,8 +5180,8 @@
   },
   "blxt_60": {
    "name": "苍刑逆天枪",
-   "sprite": "boss",
-   "h": 150,
+   "sprite": "kk_mon_bs04",
+   "h": 152,
    "hp": 22320,
    "atk": 528,
    "def": 161,
@@ -4653,8 +5206,8 @@
   },
   "blxt_61": {
    "name": "黑砂",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_bs10",
+   "h": 126,
    "hp": 9440,
    "atk": 427,
    "def": 136,
@@ -4671,8 +5224,8 @@
   },
   "blxt_62": {
    "name": "混元幡",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_xz01",
+   "h": 126,
    "hp": 9580,
    "atk": 432,
    "def": 138,
@@ -4689,8 +5242,8 @@
   },
   "blxt_63": {
    "name": "乾坤弓",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_xz04",
+   "h": 126,
    "hp": 9720,
    "atk": 438,
    "def": 139,
@@ -4707,8 +5260,8 @@
   },
   "blxt_64": {
    "name": "落魄镜",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18833",
+   "h": 126,
    "hp": 9860,
    "atk": 443,
    "def": 141,
@@ -4725,8 +5278,8 @@
   },
   "blxt_65": {
    "name": "听谛印",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_18835",
+   "h": 126,
    "hp": 10000,
    "atk": 448,
    "def": 143,
@@ -4743,8 +5296,8 @@
   },
   "blxt_66": {
    "name": "照天印",
-   "sprite": "f_tao",
-   "h": 132,
+   "sprite": "kk_mon_18836",
+   "h": 126,
    "hp": 10140,
    "atk": 453,
    "def": 145,
@@ -4761,8 +5314,8 @@
   },
   "blxt_67": {
    "name": "遁龙桩",
-   "sprite": "f_panther",
-   "h": 92,
+   "sprite": "kk_mon_18837",
+   "h": 126,
    "hp": 10280,
    "atk": 458,
    "def": 147,
@@ -4779,8 +5332,8 @@
   },
   "blxt_68": {
    "name": "鸭梨",
-   "sprite": "grunt",
-   "h": 108,
+   "sprite": "kk_mon_18838",
+   "h": 126,
    "hp": 10420,
    "atk": 464,
    "def": 148,
@@ -4797,8 +5350,8 @@
   },
   "blxt_69": {
    "name": "缚龙索",
-   "sprite": "f_spear",
-   "h": 136,
+   "sprite": "kk_mon_bs10",
+   "h": 126,
    "hp": 10560,
    "atk": 469,
    "def": 150,
@@ -4815,8 +5368,8 @@
   },
   "blxt_70": {
    "name": "混沌钟",
-   "sprite": "boss",
-   "h": 150,
+   "sprite": "kk_mon_bs04",
+   "h": 152,
    "hp": 25680,
    "atk": 593,
    "def": 182,
@@ -6720,7 +7273,28 @@
    "color": "#ffc6e8",
    "sprite": "kk_npc59",
    "head": "head_kk_npc59",
-   "idle": "阴阳消长，五行流转。太虚之谷里的每一块卦石，都藏着天地的玄机。"
+   "act": "joinYy",
+   "idle": "阴阳消长，五行流转。太虚之谷里的每一块卦石，都藏着天地的玄机。十级以上者，可入我阴阳家门下，再去幽冥、罗刹两堂择一修行。"
+  },
+  "yy_youming": {
+   "name": "幽冥堂主",
+   "title": "【阴阳家·幽冥】",
+   "color": "#ffc6e8",
+   "act": "pickYyHall",
+   "hall": "ym",
+   "sprite": "kk_yy_ym",
+   "head": "head_kk_yy_ym",
+   "idle": "幽冥一脉，月刃藏锋。淬毒、影袭、断脉追击，擅于趁敌虚弱一击毙命。"
+  },
+  "yy_luosha": {
+   "name": "罗刹堂主",
+   "title": "【阴阳家·罗刹】",
+   "color": "#ffc6e8",
+   "act": "pickYyHall",
+   "hall": "lc",
+   "sprite": "kk_yy_lc",
+   "head": "head_kk_yy_lc",
+   "idle": "罗刹一脉，飞刃伴蛊。剧毒与巫蛊交织，以诡谲控制撕开敌阵防线。"
   },
   "fb50_guard": {
    "name": "古城守卫",
@@ -6805,7 +7379,7 @@
    "sprite": "kk_npc07",
    "head": "head_kk_npc07",
    "escort": "taixuvalley",
-   "idle": "阴阳家研习五行与卦象，以篆符观变化。驻地在太虚之谷，到了可找邹长老问道。"
+   "idle": "阴阳家研习五行与巫蛊秘术。幽冥堂擅突袭追杀，罗刹堂以蛊毒控场。驻地在太虚之谷，想入门可去拜见邹长老。"
   },
   "zc_elder": {
    "name": "赵村村长",
@@ -8345,41 +8919,6 @@
    ]
   },
   "hejiang": {
-   "water": {
-    "dir": [
-     1,
-     0.7
-    ],
-    "speed": 22,
-    "zones": [
-     {
-      "rect": [
-       0,
-       0,
-       260,
-       320
-      ],
-      "dir": [
-       0.55,
-       1
-      ],
-      "speed": 18
-     },
-     {
-      "rect": [
-       750,
-       260,
-       1000,
-       430
-      ],
-      "dir": [
-       -1,
-       0.55
-      ],
-      "speed": 24
-     }
-    ]
-   },
    "name": "合江村",
    "world": [
     2045,
@@ -11028,54 +11567,6 @@
    ]
   },
   "taixuforest": {
-   "water": {
-    "dir": [
-     0.35,
-     0.08
-    ],
-    "speed": 9,
-    "zones": [
-     {
-      "rect": [
-       833,
-       528,
-       881,
-       682
-      ],
-      "dir": [
-       0,
-       1
-      ],
-      "speed": 38
-     },
-     {
-      "rect": [
-       528,
-       604,
-       571,
-       704
-      ],
-      "dir": [
-       0,
-       1
-      ],
-      "speed": 32
-     },
-     {
-      "rect": [
-       566,
-       660,
-       635,
-       765
-      ],
-      "dir": [
-       0,
-       1
-      ],
-      "speed": 36
-     }
-    ]
-   },
    "sect": true,
    "name": "太虚之林",
    "world": [
@@ -12166,6 +12657,20 @@
      "at": [
       1040,
       780
+     ]
+    },
+    {
+     "id": "yy_youming",
+     "at": [
+      860,
+      820
+     ]
+    },
+    {
+     "id": "yy_luosha",
+     "at": [
+      1220,
+      820
      ]
     }
    ],
@@ -14213,6 +14718,10 @@
   "baseMo": [
    "menghu_zs",
    "potian_zs"
+  ],
+  "baseYy": [
+   "cuidu_fz",
+   "yangsha_fz"
   ]
  },
  "ssCost": 10,

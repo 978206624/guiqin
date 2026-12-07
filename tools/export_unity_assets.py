@@ -3,8 +3,22 @@
 #   unity/Assets/Resources/GuiQin/Art/*.png|jpg   素材（webp 转 png；内容相同的文件只留一份）
 #   unity/Assets/Resources/GuiQin/Data/*.json     data / story / 碰撞位图 / 素材清单（key → 文件、尺寸）
 # 用法：先 node tools/export_data.js（刷新 data/*.json），再 python3 tools/export_unity_assets.py
-import json, os, hashlib, shutil, sys
+import json, os, hashlib, io, shutil, sys, time
 from PIL import Image
+def _atomic_save(img, dst, fmt, **kw):
+    buf = io.BytesIO(); img.save(buf, fmt, **kw); data = buf.getvalue()
+    tmp = f'{dst}.{os.getpid()}.tmp'
+    for i in range(10):
+        try:
+            with open(tmp, 'wb') as f: f.write(data)
+            os.replace(tmp, dst)
+            return
+        except OSError:
+            if os.path.exists(tmp):
+                try: os.remove(tmp)
+                except OSError: pass
+            if i == 9: raise
+            time.sleep(0.25)
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = R + '/unity/Assets/Resources/GuiQin'
 ART, DAT = OUT + '/Art', OUT + '/Data'
@@ -24,8 +38,8 @@ for key, rel in sorted(img.items()):
         big = max(im.size) >= 800
         name = base + ('.jpg' if opaque and big else '.png'); dst = ART + '/' + name       # 不透明的大图（地图底图）存 jpg，体积小得多
         if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
-            if name.endswith('.jpg'): im.convert('RGB').save(dst, 'JPEG', quality=92, optimize=True)
-            else: im.convert('RGBA').save(dst, 'PNG', optimize=True)
+            if name.endswith('.jpg'): _atomic_save(im.convert('RGB'), dst, 'JPEG', quality=92, optimize=True)
+            else: _atomic_save(im.convert('RGBA'), dst, 'PNG', optimize=True)
             conv += 1
     else:
         name = base + ext.lower(); dst = ART + '/' + name

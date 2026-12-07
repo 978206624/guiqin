@@ -15,7 +15,7 @@ namespace GuiQin.Battle
         static Sprite[] groundFireFrames, soulWindupFrames, soulHitFrames;
         static readonly int[] GroundFireSequence = { 0, 1, 2, 3, 2, 3, 2, 3, 2, 3, 4, 5 };
         static readonly Vector3 Origin = new Vector3(1000f, 0f, 0f);          // 战场搭在远离地图的位置，不用销毁 / 重建地图
-        static readonly Vector2 EnemyPerson = new Vector2(235, 520), EnemyPet = new Vector2(312, 612), AllyPet = new Vector2(408, 768), AllyPerson = new Vector2(485, 860), RowStep = new Vector2(84, -42);
+        static readonly Vector2 EnemyPerson = new Vector2(108, 616), EnemyPet = new Vector2(226, 638), AllyPet = new Vector2(494, 638), AllyPerson = new Vector2(612, 616);
         static readonly Dictionary<string, string[]> Badge = new Dictionary<string, string[]> {
             { "bleed", new[] { "血", "#e0364a" } }, { "vuln", new[] { "易", "#f08a4a" } }, { "bless", new[] { "战", "#f0c040" } }, { "rage", new[] { "狂", "#e04a3a" } },
             { "fear", new[] { "惧", "#9a6bf0" } }, { "mark", new[] { "魔", "#b86bff" } }, { "slow", new[] { "缓", "#5aa0ff" } }, { "shield", new[] { "盾", "#f0c040" } },
@@ -29,6 +29,11 @@ namespace GuiQin.Battle
             public RectTransform Label; public RectTransform Fill; public Text St; public Dictionary<string, int> Sts = new Dictionary<string, int>();
             public float Tint;
             public PetAnim Pa;                       // 神兽逐帧动画（有图集的单位才有）
+            public Sprite IdleSprite;
+            public Vector3 IdleScale, CastScale;
+            public Sprite[] CastFrames;
+            public int CastGen;
+            public bool CastPlaying;
         }
         class Fl { public Text T; public Vector3 World; public float Age, Life; }
 
@@ -74,8 +79,8 @@ namespace GuiQin.Battle
         static Vector2 Slot(string side, string row, int i, int n)
         {
             Vector2 c = side == "enemy" ? (row == "person" ? EnemyPerson : EnemyPet) : (row == "person" ? AllyPerson : AllyPet);
-            float k = i - (n - 1) / 2f;
-            return new Vector2(c.x + RowStep.x * k, c.y + RowStep.y * k);
+            float k = i - (n - 1) / 2f, dy = n <= 3 ? 144f : 128f;
+            return new Vector2(c.x, c.y + dy * k);
         }
 
         void Build(Transform uiParent)
@@ -123,6 +128,23 @@ namespace GuiQin.Battle
             {
                 var pa = PetAnim.Create(pm, v.h);
                 if (pa != null) { u.Pa = pa; u.Body.sprite = pa.Frame((int)pm.seq["idle"][0][0]); u.BodyT.localScale = new Vector3((v.flip ? -1f : 1f) * pa.K, pa.K, 1f); }
+            }
+            u.IdleSprite = u.Body.sprite;
+            u.IdleScale = u.BodyT.localScale;
+            if (u.Pa == null && !string.IsNullOrEmpty(v.sprite) && v.sprite.StartsWith("b_"))
+            {
+                string bcKey = "bc_" + v.sprite.Substring(2);
+                if (Art.Has(bcKey))
+                {
+                    var cf = Art.CastSheet(bcKey, 4);
+                    if (cf != null)
+                    {
+                        u.CastFrames = cf;
+                        var bcSz = Art.Size(bcKey);
+                        float bcScale = bcSz != null && bcSz.Length >= 2 && bcSz[1] > 0f ? v.h / bcSz[1] : scale;
+                        u.CastScale = new Vector3((v.flip ? -1f : 1f) * bcScale, bcScale, 1f);
+                    }
+                }
             }
             // 名牌 + 血条 + 状态
             var lab = Ui.Rect("lab_" + v.id, labels.transform); lab.sizeDelta = new Vector2(120, 50); lab.pivot = new Vector2(0.5f, 0f); u.Label = lab;
@@ -426,9 +448,14 @@ namespace GuiQin.Battle
                             if (offensive)
                             {
                                 float k = e.ts.Length > 1 ? 0.4f : 0.7f; yield return Move(u, Vector2.Lerp(u.Home, t0.Home, k), 0.16f); away = true;
+                                if (u.CastFrames != null) { bool rel = false; StartCoroutine(CastPose(u, () => rel = true)); while (!rel) yield return null; }
                                 Burst(t0, CastColor(s), 0.4f, 1.2f, 0.3f, true);
                             }
-                            else if (u != null) { Burst(u, CastColor(s), 0.3f, 1.0f, 0.4f, true); yield return new WaitForSeconds(0.25f); if (e.ts != null) foreach (var id in e.ts) { var t = U(id); if (t != null && t != u) Burst(t, CastColor(s), 0.3f, 0.9f, 0.4f, true); } }
+                            else if (u != null)
+                            {
+                                if (u.CastFrames != null) { bool rel = false; StartCoroutine(CastPose(u, () => rel = true)); while (!rel) yield return null; }
+                                Burst(u, CastColor(s), 0.3f, 1.0f, 0.4f, true); yield return new WaitForSeconds(0.25f); if (e.ts != null) foreach (var id in e.ts) { var t = U(id); if (t != null && t != u) Burst(t, CastColor(s), 0.3f, 0.9f, 0.4f, true); }
+                            }
                             break;
                         }
                     case "defend": if (u != null) Float(u, "防御", "info"); yield return new WaitForSeconds(0.35f); break;
@@ -493,6 +520,46 @@ namespace GuiQin.Battle
             }
             if (onRel != null && !fired) onRel();
             if (p.Gen == g) p.Playing = false;
+        }
+
+        static readonly float[] CastFrameDurations = { 0.13f, 0.17f, 0.26f, 0.20f };
+
+        // 人物 4 帧出招序列（bc_*）：到第 3 格（索引 2）触发 onRelease，播完自动恢复待机图与缩放
+        IEnumerator CastPose(BU u, Action onRelease)
+        {
+            if (u == null || u.CastFrames == null || u.CastFrames.Length == 0 || u.Body == null)
+            {
+                if (onRelease != null) onRelease();
+                yield break;
+            }
+            int g = ++u.CastGen;
+            u.CastPlaying = true;
+            u.BodyT.localScale = u.CastScale;
+            bool fired = false;
+            int relFrame = Mathf.Min(2, u.CastFrames.Length - 1);
+            for (int i = 0; i < u.CastFrames.Length; i++)
+            {
+                if (u.CastGen != g || u.Body == null || !u.Alive)
+                {
+                    if (!fired && onRelease != null) onRelease();
+                    if (u.CastGen == g)
+                    {
+                        u.CastPlaying = false;
+                        if (u.Body != null) { u.Body.sprite = u.IdleSprite; u.BodyT.localScale = u.IdleScale; }
+                    }
+                    yield break;
+                }
+                u.Body.sprite = u.CastFrames[i];
+                if (i == relFrame && !fired) { fired = true; if (onRelease != null) onRelease(); }
+                float dur = i < CastFrameDurations.Length ? CastFrameDurations[i] : 0.18f;
+                yield return new WaitForSeconds(dur);
+            }
+            if (!fired && onRelease != null) onRelease();
+            if (u.CastGen == g)
+            {
+                u.CastPlaying = false;
+                if (u.Body != null) { u.Body.sprite = u.IdleSprite; u.BodyT.localScale = u.IdleScale; }
+            }
         }
 
         enum PetStaging { Basic, DragonWave, Orbit, Swords, Fireball, Spear }
@@ -695,9 +762,9 @@ namespace GuiQin.Battle
                     var tex = Art.Tex("fx_foxfire_ground");
                     if (tex == null) return 0f;
                     groundFireFrames = new Sprite[6];
-                    int width = tex.width / groundFireFrames.Length;
+                    int frameWidth = tex.width / groundFireFrames.Length;
                     for (int i = 0; i < groundFireFrames.Length; i++)
-                        groundFireFrames[i] = Sprite.Create(tex, new Rect(i * width, 0, width, tex.height),
+                        groundFireFrames[i] = Sprite.Create(tex, new Rect(i * frameWidth, 0, frameWidth, tex.height),
                             new Vector2(0.5f, 0f), tex.height, 0, SpriteMeshType.FullRect);
                 }
                 StartCoroutine(GroundFire(t, targetIndex));
@@ -1144,7 +1211,7 @@ namespace GuiQin.Battle
                     u.Ward.color = new Color(0.94f, 0.24f, 0.32f, 0.46f + Mathf.Sin(Time.time * 3f) * 0.09f);
                 }
                 if (u.Pa != null && !u.Pa.Playing) u.Body.sprite = u.Pa.IdleSprite(dt);
-                float bob = u.Alive ? Mathf.Sin(Time.time * 2.2f + u.Phase) * 0.012f : 0f;
+                float bob = u.Alive && !u.CastPlaying ? Mathf.Sin(Time.time * 2.2f + u.Phase) * 0.012f : 0f;
                 var ls = u.BodyT.localScale; u.BodyT.localScale = new Vector3(ls.x, Mathf.Sign(ls.y) * Mathf.Abs(ls.x) * (1f + bob), 1f);
                 if (u.Label.gameObject.activeSelf)
                 {

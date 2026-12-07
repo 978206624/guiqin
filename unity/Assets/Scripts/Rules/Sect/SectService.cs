@@ -16,10 +16,11 @@ namespace GuiQin.Sect
         public SectService(RoleState role) { this.role = role; }
 
         static JToken Cls(string id) { return GameData.Raw["classes"][id]; }
-        public static string ClsName(string id) { var c = Cls(id); if (c == null) return id; string n = (string)c["name"]; return n == "道家弟子" ? n : (c["sect"] != null ? (string)c["sect"] + "·" : "") + n; }
+        public static string ClsName(string id) { var c = Cls(id); if (c == null) return id; string n = (string)c["name"]; return n.EndsWith("弟子") ? n : (c["sect"] != null ? (string)c["sect"] + "·" : "") + n; }
         static bool Male(string id) { var c = Cls(id); return c != null && (string)c["gender"] == "m"; }
-        static string SectName(string s) { return s == "mo" ? "墨家" : "道家"; }
-        static string Prefix(string hall) { return hall == "qm" || hall == "ty" ? "dao" : "mo"; }
+        static string SectName(string s) { return s == "mo" ? "墨家" : s == "yy" ? "阴阳家" : "道家"; }
+        static string MasterName(string s) { return s == "mo" ? "墨巨子" : s == "yy" ? "邹长老" : "道家门主"; }
+        static string Prefix(string hall) { return hall == "qm" || hall == "ty" ? "dao" : hall == "ms" || hall == "dj" ? "mo" : "yy"; }
 
         // 这个职业在某个堂能变成哪个职业（客户端也用它来预览）：joinSect 里以 “dao_qm” 开头的那个（带 _m 的男版）
         public static string HallClass(string clsId, string hall)
@@ -52,7 +53,7 @@ namespace GuiQin.Sect
 
         public SectResp Join(string sect)
         {
-            if (sect != "dao" && sect != "mo") return Fail("没有这个门派");
+            if (sect != "dao" && sect != "mo" && sect != "yy") return Fail("没有这个门派");
             var c = Cls(role.cls);
             if (!string.IsNullOrEmpty(role.sect) && role.sect != sect) return Fail("你已拜入" + SectName(role.sect) + "，不可再入" + SectName(sect));
             if (c == null || c["joinSect"] == null) return Fail("你已是门派弟子");
@@ -65,7 +66,7 @@ namespace GuiQin.Sect
         public SectResp Hall(string hall)
         {
             string pre = Prefix(hall);
-            if (role.sect != pre) return Fail(!string.IsNullOrEmpty(role.sect) ? "你已拜入" + SectName(role.sect) : "先去找" + (pre == "mo" ? "墨巨子" : "道家门主") + "入门（" + SectLv + " 级）");
+            if (role.sect != pre) return Fail(!string.IsNullOrEmpty(role.sect) ? "你已拜入" + SectName(role.sect) : "先去找" + MasterName(pre) + "入门（" + SectLv + " 级）");
             var c = Cls(role.cls);
             if (c == null || c["joinSect"] == null) return Fail("你已入另一堂，分堂不可改选");
             string id = HallClass(role.cls, hall); if (id == null) return Fail("这个堂不收你");
