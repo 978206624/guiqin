@@ -1459,7 +1459,7 @@
  },
  "walk_b_dao_dz": {
   "file": "assets/walk_b_dao_dz.webp",
-  "bytes": 597788
+  "bytes": 312092
  },
  "walk_b_dao_dz_m": {
   "file": "assets/walk_b_dao_dz_m.webp",
@@ -1467,7 +1467,7 @@
  },
  "walk_b_dao_qm": {
   "file": "assets/walk_b_dao_qm.webp",
-  "bytes": 597788
+  "bytes": 312092
  },
  "walk_b_dao_qm_m": {
   "file": "assets/walk_b_dao_qm_m.webp",
@@ -1475,7 +1475,7 @@
  },
  "walk_b_dao_ty": {
   "file": "assets/walk_b_dao_ty.webp",
-  "bytes": 597788
+  "bytes": 312092
  },
  "walk_b_dao_ty_m": {
   "file": "assets/walk_b_dao_ty_m.webp",
@@ -1519,7 +1519,7 @@
  },
  "walk_f_dao_dz": {
   "file": "assets/walk_f_dao_dz.webp",
-  "bytes": 610752
+  "bytes": 333114
  },
  "walk_f_dao_dz_m": {
   "file": "assets/walk_f_dao_dz_m.webp",
@@ -1527,7 +1527,7 @@
  },
  "walk_f_dao_qm": {
   "file": "assets/walk_f_dao_qm.webp",
-  "bytes": 610752
+  "bytes": 333114
  },
  "walk_f_dao_qm_m": {
   "file": "assets/walk_f_dao_qm_m.webp",
@@ -1535,7 +1535,7 @@
  },
  "walk_f_dao_ty": {
   "file": "assets/walk_f_dao_ty.webp",
-  "bytes": 610752
+  "bytes": 333114
  },
  "walk_f_dao_ty_m": {
   "file": "assets/walk_f_dao_ty_m.webp",
@@ -1584,5 +1584,13 @@
  "world": {
   "file": "assets/world.webp",
   "bytes": 1604528
+ },
+ "idle_f_dao": {
+  "file": "assets/idle_f_dao.webp",
+  "bytes": 1157530
+ },
+ "idle_b_dao": {
+  "file": "assets/idle_b_dao.webp",
+  "bytes": 1141548
  }
 }

@@ -69,7 +69,13 @@ internal sealed partial class GameStore
     {
         using var db = Open();
         using var cmd = Sql(db, "SELECT COALESCE(MAX(id), 0) FROM chat_msg");
-        return Convert.ToInt32(cmd.ExecuteScalar());
+        try { return Convert.ToInt32(cmd.ExecuteScalar()); }
+        catch (MySqlConnector.MySqlException error) when (error.Number is 1142 or 1146)
+        {
+            // 无法确定上线时的消息边界，避免把上线前的世界、系统或公告消息当作新消息。
+            Console.Error.WriteLine($"无法读取 chat_msg 上线起点，跳过本次会话的公共消息历史，MySQL 错误 {error.Number}");
+            return int.MaxValue;
+        }
     }
 
     public List<ChatMsg> ChatHistory(string zone, string id, bool guild, string party, int sessionAfter)

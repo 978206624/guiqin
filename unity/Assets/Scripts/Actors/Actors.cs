@@ -206,7 +206,11 @@ namespace GuiQin
         public char Dir = 'f';
         public float Dist, MoveT;
         float walkT, lastT;
-        Sprite[] sheetF, sheetB;
+        Sprite[] sheetF, sheetB, idleF, idleB;
+        float idleStart, lastWalk;
+        int lastStep;
+        char settleDir;
+        Sprite[] activeIdle;
 
         public void SetLook(string cls)
         {
@@ -214,6 +218,10 @@ namespace GuiQin
             KeyF = Art.Size("walk_f_" + cls) != null ? "walk_f_" + cls : "walk_f";
             KeyB = Art.Size("walk_b_" + cls) != null ? "walk_b_" + cls : "walk_b";
             sheetF = Art.Sheet(KeyF); sheetB = Art.Sheet(KeyB);
+            bool daoFemale = cls == "dao_dz" || cls == "dao_ty" || cls == "dao_qm";
+            idleF = daoFemale ? Art.Sheet("idle_f_dao") : null;
+            idleB = daoFemale ? Art.Sheet("idle_b_dao") : null;
+            activeIdle = null; settleDir = '\0'; walkT = 0f;
             var sz = Art.Size(KeyF); if (sz != null) H = sz[1];
             Shadow.transform.localScale = new Vector3(0.5f, 0.15f, 1f);
         }
@@ -228,6 +236,29 @@ namespace GuiQin
             if (fps > 0f) { if (Moving) walkT += Mathf.Min(0.05f, Mathf.Max(0f, t - lastT)); else walkT = 0f; }   // 视频步态：按时间播放（单帧最多推进 50ms，卡顿后不跳帧）
             lastT = t;
             int frame = Moving ? (fps > 0f ? Mathf.FloorToInt(walkT * fps) : Mathf.FloorToInt(Dist / (stp * 4f / nf))) % nf : Art.IdleFrame(key);   // 站着用“待机帧”
+            var idle = Dir == 'b' ? idleB : idleF;
+            if (Moving || settleDir != Dir) settleDir = '\0';
+            // 与网页一致：用最邻近的收脚姿势（索引 5、13）衔接待机，坐标已停。
+            if (Moving && idle != null && nf == 16)
+            {
+                frame = (frame + (Dir == 'f' ? 13 : 5)) % nf;
+                lastWalk = t; lastStep = frame; settleDir = Dir;
+            }
+            else if (!Moving && settleDir == Dir && t - lastWalk < 0.12f)
+            {
+                int delta = 4 - (lastStep + 7) % 8;
+                int steps = Mathf.Min(Mathf.Abs(delta), 1 + Mathf.FloorToInt((t - lastWalk) / 0.03f));
+                frame = (lastStep + System.Math.Sign(delta) * steps + nf) % nf;
+                idle = null;
+            }
+            if (Moving) idle = null;
+            if (idle != activeIdle) { activeIdle = idle; idleStart = t; }
+            if (idle != null)
+            {
+                sheet = idle;
+                float idleFps = Art.WalkFps(Dir == 'b' ? "idle_b_dao" : "idle_f_dao");
+                frame = Mathf.FloorToInt((t - idleStart) * idleFps) % sheet.Length;
+            }
             float bob = Moving && Dir == 'b' && fps <= 0f ? Mathf.Abs(Mathf.Sin(Dist / stp * Mathf.PI / 2f)) * 3f : 0f;   // 视频帧自带起伏，不再叠加
             Body.sprite = sheet[Mathf.Clamp(frame, 0, sheet.Length - 1)];
             bodyT.localPosition = new Vector3(0, bob / Art.PX, 0);

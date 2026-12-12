@@ -599,8 +599,14 @@ const fox = makeActor('pet', 'fox', 'fox', '玄晶天狐', { x: 0, y: 0 }, { col
 const WALK_SHEET = { f: 'walk_f', b: 'walk_b' }, STEP_LEN = 26;
 function setPlayerLook(cls) {      // 按职业换行走精灵表（没有专属图就用默认的）
   WALK_SHEET.f = AS.size['walk_f_' + cls] ? 'walk_f_' + cls : 'walk_f'; WALK_SHEET.b = AS.size['walk_b_' + cls] ? 'walk_b_' + cls : 'walk_b';
+  player.idle = ['dao_dz', 'dao_ty', 'dao_qm'].includes(cls) ? { f: 'idle_f_dao', b: 'idle_b_dao' } : {};
   player.shown = ''; const sz = AS.size[WALK_SHEET.f]; player.tag.style.bottom = (sz[1] + 2) + 'px'; player.h = sz[1];
-  Object.values(WALK_SHEET).forEach(k => { const im = new Image(); im.src = IMG(k); });
+  player.settleDir = null; player.wt = 0;
+  player.lookImages = Object.values(WALK_SHEET).concat(Object.values(player.idle)).map(k => {
+    const im = new Image(); im.src = IMG(k);
+    if (im.decode) im.decode().catch(() => {});
+    return im;
+  });
 }
 player.walk = document.createElement('div'); player.walk.className = 'walk';
 player.el.insertBefore(player.walk, player.tag); player.img.hidden = true;
@@ -1346,21 +1352,39 @@ function stepPlayer(dt) {
   if (!route.length) arrive();
 }
 function placePlayer() {
-  const a = player, sz = AS.size[WALK_SHEET[a.dir]], w = a.walk;
+  const a = player, w = a.walk, now = performance.now();
+  // 16 帧步态的第 5、13 格（从 0 起）双脚收拢。只切画面，不延长寻路。
+  const idleKey = a.idle && a.idle[a.dir];
+  if (a.moving || reduce || a.settleDir !== a.dir) a.settleDir = null;
+  const elapsed = now - a.lastWalk;
+  const settling = a.settleDir && elapsed < 120;
+  const idle = (!a.moving || reduce) && !settling && idleKey;
+  const key = idle && AS.size[idle] ? idle : WALK_SHEET[a.dir], sz = AS.size[key];
+  const cols = sz[5] || (sz[3] ? sz[3] + 1 : 4);
   a.el.style.transform = 'translate(' + a.pos.x.toFixed(1) + 'px,' + a.pos.y.toFixed(1) + 'px)';
   a.el.style.zIndex = Math.round(a.pos.y);
-  if (a.shown !== a.dir) {
-    a.shown = a.dir;
-    w.style.backgroundImage = 'url(' + IMG(WALK_SHEET[a.dir]) + ')'; w.style.backgroundSize = (sz[0] * (sz[3] ? sz[3] + 1 : 4)) + 'px ' + sz[1] + 'px';
+  if (a.shown !== key) {
+    a.shown = key; a.idleStart = now;
+    w.style.backgroundImage = 'url(' + IMG(key) + ')';
+    w.style.backgroundSize = (sz[0] * cols) + 'px ' + sz[1] * (sz[5] ? Math.ceil(sz[3] / cols) : 1) + 'px';
     w.style.width = sz[0] + 'px'; w.style.height = sz[1] + 'px'; w.style.left = (-sz[2]) + 'px'; w.style.setProperty('--ox', sz[2] + 'px');
   }
   const stp = a.dir === 'b' && ROLE.cls.indexOf('dao_') === 0 ? 24 : STEP_LEN;      // 道家女背面步幅小：步频加快，免得脚像在地上滑
   // size 第 5 项 = 帧率：按时间播放（视频原帧率），否则按走过的距离换帧
-  const nf = sz[3] || 4, now = performance.now();
+  const nf = sz[3] || 4;
   if (sz[4]) { if (a.moving && !reduce) a.wt = (a.wt || 0) + Math.min(.05, (now - (a.wlast || now)) / 1000); else a.wt = 0; a.wlast = now; }
-  const frame = a.moving && !reduce ? (sz[4] ? Math.floor(a.wt * sz[4]) : Math.floor(a.dist / (stp * 4 / nf))) % nf : (sz[3] || 1);     // 站着不动用“并脚”/待机那一帧
+  let frame = sz[5] ? (reduce ? 0 : Math.floor((now - a.idleStart) * sz[4] / 1000) % nf)
+    : a.moving && !reduce ? (sz[4] ? Math.floor(a.wt * sz[4]) : Math.floor(a.dist / (stp * 4 / nf))) % nf : (sz[3] || 1);     // 站着不动用“并脚”/待机那一帧
+  if (idleKey && !reduce && a.moving && nf === 16) {
+    frame = (frame + (a.dir === 'f' ? 13 : 5)) % nf;
+    a.lastWalk = now; a.lastStep = frame; a.settleDir = a.dir;
+  } else if (settling) {
+    const delta = 4 - (a.lastStep + 7) % 8;
+    const steps = Math.min(Math.abs(delta), 1 + Math.floor(elapsed / 30));
+    frame = (a.lastStep + Math.sign(delta) * steps + nf) % nf;
+  }
   const bobY = a.moving && !reduce && a.dir === 'b' && !sz[4] ? -Math.abs(Math.sin(a.dist / stp * Math.PI / 2)) * 3 : 0;   // 走路时身体随步子轻微起伏（视频帧自带起伏，不再叠加）
-  w.style.backgroundPosition = (-frame * sz[0]) + 'px 0';
+  w.style.backgroundPosition = (-(frame % cols) * sz[0]) + 'px ' + (-Math.floor(frame / cols) * sz[1]) + 'px';
   // 正面图朝右下：往左走要翻；背影图朝左上：往右走要翻
   w.style.transform = 'translateY(' + bobY.toFixed(1) + 'px) scaleX(' + (a.dir === 'f' ? a.face : -a.face) + ')';
 }

@@ -63,12 +63,14 @@ namespace GuiQin
             var sz = Size(key);
             if (t == null || sz == null) { sheets[key] = null; return null; }
             int walk = sz.Length > 3 ? (int)sz[3] : 4;
-            int count = sz.Length > 3 ? walk + 1 : 4;
-            int fw = t.width / count;
+            // 第六项为待机图集列数，多行表没有额外的静止帧。
+            int count = sz.Length > 5 ? walk : sz.Length > 3 ? walk + 1 : 4;
+            int cols = sz.Length > 5 ? (int)sz[5] : count;
+            int fw = t.width / cols, fh = t.height / ((count + cols - 1) / cols);
             float ppu = fw / (sz[0] / PX);
             var pivot = new Vector2(sz[2] / sz[0], 0f);
             arr = new Sprite[count];
-            for (int i = 0; i < count; i++) arr[i] = Sprite.Create(t, new Rect(i * fw, 0, fw, t.height), pivot, ppu, 0, SpriteMeshType.FullRect);
+            for (int i = 0; i < count; i++) arr[i] = Sprite.Create(t, new Rect(i % cols * fw, t.height - (i / cols + 1) * fh, fw, fh), pivot, ppu, 0, SpriteMeshType.FullRect);
             sheets[key] = arr;
             return arr;
         }

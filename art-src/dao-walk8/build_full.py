@@ -1,6 +1,4 @@
-# 道家女行走表（视频完整周期版）：一个步态周期的全部视频帧 + 1 格待机（视频第 1 帧，静止站立）。
-# 机位固定，所以不逐帧对齐：所有帧用同一个裁剪框、同一个缩放（并脚身高 118 逻辑像素，表按 2 倍存），保留视频里原有的起伏和摆动。
-# 抠绿沿用 build8.key()，另去掉脚下绿色投影和散落噪点。
+# 道家女行走：GIF 取一个完整周期，末格保留原视频待机姿势。
 # size = [每格宽, 每格高, 头部中心在格内的 x, 帧数, 帧率]：第 5 项帧率让引擎按时间播放（视频原速 24fps），而不是按走过的距离。
 # 用法：python build_full.py            → out/full/ 下出表和预览；加 --install 再写进 assets/ 与 js/assets.js
 import os, sys, re, json
@@ -10,12 +8,11 @@ from scipy import ndimage
 import build8
 
 D = build8.D; R = os.path.abspath(D + '/../..'); OUT = D + '/out/full'; os.makedirs(OUT, exist_ok=True)
-FPS = 24
+FPS = 10
 CYCLE = {
-    'f': ('video_in/f2', range(60, 85)),     # 正面：周期 25 帧（60–84，第 85 帧≈第 60 帧）
-    'b': ('video_in/f1', range(94, 120)),    # 背面：周期 26 帧（94–119，第 120 帧≈第 94 帧）
+    'f': ('front', range(12, 28)),
+    'b': ('back', range(3, 19)),
 }
-IDLE = 1                                     # 待机：视频第 1 帧（参考图姿势）
 KEYS = ['dao_ty', 'dao_qm', 'dao_dz']        # 道家女三套形象共用同一套行走图（与现有 assets 一致）
 
 def key_full(p):
@@ -34,8 +31,51 @@ def key_full(p):
     a[..., 3] = al.astype(np.uint8)
     return Image.fromarray(a, 'RGBA')
 
-def sheet(d, idx):
-    ims = [key_full(f'{D}/{d}/{i:03d}.png') for i in list(idx) + [IDLE]]
+def gif_frame(im):
+    # 深灰底存在抖色。用连通区域去除散点，保留相连的细发丝与暗色鞋底。
+    rgb = np.asarray(im.convert('RGB'), dtype=np.int16)
+    diff = np.abs(rgb - rgb[0, 0]).max(axis=2)
+    labels, _ = ndimage.label(diff > 23, structure=np.ones((3, 3)))
+    keep = np.bincount(labels.ravel()) >= 40
+    keep[0] = False
+    mask = ndimage.binary_closing(keep[labels])
+    holes, _ = ndimage.label(~mask)
+    mask |= np.bincount(holes.ravel())[holes] < 80
+    rgba = im.convert('RGBA')
+    rgba.putalpha(Image.fromarray(mask.astype(np.uint8) * 255))
+    return rgba
+
+def align_walk(sh, size, idle, idle_size):
+    # 头顶 32 像素避开两侧飘带。行走取周期中位数，待机保留双脚锚点。
+    def crown_x(im):
+        mask = np.asarray(im.getchannel('A')) > 128
+        y = np.nonzero(mask.any(axis=1))[0][0]
+        return np.nonzero(mask[y:y + 32])[1].mean() / 2
+    w = int(size[0] * 2)
+    centers = [crown_x(sh.crop((i * w, 0, (i + 1) * w, sh.height))) for i in range(size[3])]
+    first = idle.crop((0, 0, int(idle_size[0] * 2), int(idle_size[1] * 2)))
+    size[2] = round(float(np.median(centers) - crown_x(first) + idle_size[2]), 2)
+
+def sheet(d, idx, idle_info=None):
+    ims = []
+    with Image.open(f'{D}/{d}.gif') as gif:
+        for i in idx:
+            gif.seek(i)
+            ims.append(gif_frame(gif))
+    # 待机源图分辨率不同，按行走的中位身高、头部中心和落脚基线对齐。
+    src = 'f2' if d == 'front' else 'f1'
+    idle = key_full(f'{D}/video_in/{src}/001.png')
+    idle = idle.crop(idle.getchannel('A').getbbox())
+    boxes = [im.getchannel('A').getbbox() for im in ims]
+    height = round(np.median([b[3] - b[1] for b in boxes]))
+    idle = idle.resize((round(idle.width * height / idle.height), height), Image.LANCZOS)
+    def crown(im, y):
+        top = im.getchannel('A').crop((0, y, im.width, y + height // 8))
+        return np.nonzero(np.asarray(top) > 128)[1].mean()
+    center = np.median([crown(im, b[1]) for im, b in zip(ims, boxes)])
+    stand = Image.new('RGBA', ims[0].size)
+    stand.paste(idle, (round(center - crown(idle, 0)), max(b[3] for b in boxes) - height))
+    ims.append(stand)
     als = [np.array(im.getchannel('A')) > 40 for im in ims]
     bbs = [im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox() for im in ims]
     x0 = min(b[0] for b in bbs); y0 = min(b[1] for b in bbs); x1 = max(b[2] for b in bbs); y1 = max(b[3] for b in bbs)
@@ -53,9 +93,35 @@ def sheet(d, idx):
         c = im.crop((x0, y0, x1, y1)).resize((round((x1 - x0) * k), round((y1 - y0) * k)), Image.LANCZOS)
         sh.alpha_composite(c, (i * cw + pad, ch - c.height))
     size = [cw / 2, ch / 2, round(((hxm - x0) * k + pad) / 2, 2), len(ims) - 1, FPS]
+    align_walk(sh, size, *(idle_info or idle_sheet(d)))
     edge = [i for i in range(len(ims)) if np.array(sh.crop((i * cw, 0, (i + 1) * cw, ch)).getchannel('A'))[:, [0, -1]].max() > 40]
     print(d, 'frames', len(ims) - 1, '+idle  scale', round(k, 4), 'size', size, 'sheet', sh.size, 'head-x spread', round(max(hx) - min(hx), 1), 'edge-touch', edge)
     return sh, size
+
+def idle_sheet(name):
+    # 8×8 待机图集。整段统一裁剪、缩放，保留呼吸起伏，脚底贴齐格底。
+    with Image.open(f'{R}/export/dao-idle/{name}.webp') as src:
+        assert src.n_frames == 64
+        frames = []
+        for i in range(src.n_frames):
+            src.seek(i)
+            frames.append(src.convert('RGBA'))
+    boxes = [f.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox() for f in frames]
+    left, top = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    right, bottom = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    scale = build8.STAND_H * 2 / np.median([b[3] - b[1] for b in boxes])
+    w, h = round((right - left) * scale), round((bottom - top) * scale)
+    cw, ch = 208, 248
+    assert w <= cw - 4 and h <= ch - 2
+    x = (cw - w) // 2
+    sheet = Image.new('RGBA', (cw * 8, ch * 8))
+    for i, frame in enumerate(frames):
+        cell = frame.crop((left, top, right, bottom)).resize((w, h), Image.LANCZOS)
+        sheet.paste(cell, (i % 8 * cw + x, i // 8 * ch + ch - h))
+    # 以固定的双脚中心为原点，减少停步时的横向跳动。
+    feet = np.asarray(frames[0].getchannel('A'))[bottom - 25:bottom]
+    pivot = x + (np.nonzero(feet > 128)[1].mean() - left) * scale
+    return sheet, [cw // 2, ch // 2, round(float(pivot) / 2, 2), 64, 20, 8]
 
 def preview(sh, size, name):
     cw, ch = int(size[0] * 2), int(size[1] * 2); n = size[3]; gif = []
