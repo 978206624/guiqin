@@ -695,9 +695,9 @@ namespace GuiQin.Battle
                     var tex = Art.Tex("fx_foxfire_ground");
                     if (tex == null) return 0f;
                     groundFireFrames = new Sprite[6];
-                    int width = tex.width / groundFireFrames.Length;
+                    int frameWidth = tex.width / groundFireFrames.Length;
                     for (int i = 0; i < groundFireFrames.Length; i++)
-                        groundFireFrames[i] = Sprite.Create(tex, new Rect(i * width, 0, width, tex.height),
+                        groundFireFrames[i] = Sprite.Create(tex, new Rect(i * frameWidth, 0, frameWidth, tex.height),
                             new Vector2(0.5f, 0f), tex.height, 0, SpriteMeshType.FullRect);
                 }
                 StartCoroutine(GroundFire(t, targetIndex));
