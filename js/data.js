@@ -179,7 +179,8 @@ window.DATA = {
 
   // 战斗贴图的原始朝向。没有明确朝向的贴图（例如木桩）保持原图。
   battleFacing: {
-    left: ['boar', 'boss', 'grunt', 'kk_npc_zhw', 'wolf'],
+    left: ['boar', 'boss', 'grunt', 'kk_npc_zhw', 'wolf',
+      'b_dao_dz', 'b_dao_dz_m', 'b_dao_ty', 'b_dao_ty_m', 'b_dao_qm', 'b_dao_qm_m'],
     right: ['f_blade', 'f_crane', 'f_dragon', 'f_healer', 'f_mystery', 'f_panda',
       'f_panther', 'f_spear', 'f_sword', 'f_tao', 'f_tortoise', 'kk_mon_100004',
       'kk_mon_30005', 'kk_mon_40010', 'kk_mon_50008', 'kk_mon_60009', 'kk_npc16066', 'kk_npc60',

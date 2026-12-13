@@ -238,6 +238,12 @@ def cast_anim(src,name,stand_h=126):
 CA=G+'/cast-anim'
 for n in ['dao_dz','dao_dz_m','dao_qm','dao_qm_m','dao_ty','dao_ty_m']:
     if os.path.exists(f'{CA}/{n}.png'): cast_anim(f'{CA}/{n}.png','bc_'+n)
+    # 敌方正侧面四格原图已按脚底对齐，首格兼作待机，整张等比缩放以保持站位。
+    front=f'{CA}/front_{n}.png'
+    if os.path.exists(front):
+        with Image.open(front) as im:
+            cw=round(im.width/4*252/im.height); name='bc_front_'+n
+            im.resize((cw*4,252),Image.LANCZOS).save(f'{AD}/{name}.webp',quality=92,method=6); size[name]=[cw/2,126]
 # 墨家（参考 kunkunxunqin 的 mojia_hd_v1 像素角色，用本作平滑手绘风重画，art-src/mojia/<堂>_<m|f>/）：猛士(ms,双刃斧) / 遁甲(dj,剑盾) / 墨家弟子(dz,背剑)
 MJ=G+'/mojia'
 for h in ['ms','dj','dz']:

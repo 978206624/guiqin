@@ -28,12 +28,14 @@ namespace GuiQin.Battle
             public Vector2 Pos, Home, Off; public int Hp, MaxHp, Mp; public bool Alive = true; public float W, H, Phase;
             public RectTransform Label; public RectTransform Fill; public Text St; public Dictionary<string, int> Sts = new Dictionary<string, int>();
             public float Tint, SpiritUntil, HoldUntil;
+            public Sprite[] FrontPose;             // 敌方道家正侧面四帧，首帧兼作待机
             public PetAnim Pa;                       // 神兽逐帧动画（有图集的单位才有）
         }
         class Fl { public Text T; public Vector3 World; public float Age, Life; }
 
         Camera cam; Transform root; Canvas labels; RectTransform ui;
         SpriteRenderer backdrop;
+        GameObject activeSpirit;
         float daoShakeT, daoShakePower;
         BattleView view; Func<BattleCmd, Task<Result<BattleRoundResp>>> send; Action<BattleEnd> onDone; Action<string> toast;
         readonly Dictionary<int, BU> units = new Dictionary<int, BU>();
@@ -108,10 +110,16 @@ namespace GuiQin.Battle
             BuildUi(uiParent);
         }
 
+        static bool IsDaoPerson(UnitView v) => v.row == "person" && v.sprite?.StartsWith("b_dao_", StringComparison.Ordinal) == true;
+
         void AddUnit(UnitView v, Vector2 pos)
         {
             var u = new BU { V = v, Pos = pos, Home = pos, Hp = v.hp, MaxHp = v.maxHp, Mp = v.mp, Phase = UnityEngine.Random.value * 6f };
-            var sprite = Art.One(v.sprite); var sz = Art.Size(v.sprite);
+            bool enemyDao = v.side == "enemy" && IsDaoPerson(v);
+            string front = enemyDao ? "bc_front_" + v.sprite.Substring(2) : null;
+            if (enemyDao) u.FrontPose = DaoPose(front);
+            var sprite = u.FrontPose != null ? u.FrontPose[0] : Art.One(v.sprite);
+            var sz = Art.Size(u.FrontPose != null ? front : v.sprite);
             u.Go = new GameObject("unit_" + v.id); u.Go.transform.SetParent(root, false);
             var sh = new GameObject("shadow"); sh.transform.SetParent(u.Go.transform, false);
             u.Shadow = sh.AddComponent<SpriteRenderer>(); u.Shadow.sprite = Art.Dot(); u.Shadow.color = new Color(0, 0, 0, 0.35f);
@@ -119,7 +127,9 @@ namespace GuiQin.Battle
             sh.transform.localScale = new Vector3(u.W * 0.8f / Art.PX, u.W * 0.24f / Art.PX, 1f);
             var b = new GameObject("body"); b.transform.SetParent(u.Go.transform, false); u.BodyT = b.transform;
             u.Body = b.AddComponent<SpriteRenderer>(); u.Body.sprite = sprite;
-            u.BodyT.localScale = new Vector3((v.flip ? -1f : 1f) * scale, scale, 1f);
+            // 正侧面图已朝右下，只有缺图时才镜像原背面图，兼容旧战斗快照。
+            bool flip = u.FrontPose == null && (v.flip || enemyDao);
+            u.BodyT.localScale = new Vector3((flip ? -1f : 1f) * scale, scale, 1f);
             PetMeta pm;
             if (v.row == "pet" && GameData.Assets.pet != null && GameData.Assets.pet.TryGetValue(v.sprite, out pm))
             {
@@ -431,9 +441,13 @@ namespace GuiQin.Battle
                         {
                             actor = u; var s = SkillOf(e.skill);
                             daoTargets = null; groupScale = 0f;
-                            if (!e.followUp && e.skill != "attack" && e.skill != "bite" && u != null && s != null) Banner(u.V.name + " · " + s.name, 0.9f);
                             var t0 = e.ts != null && e.ts.Length > 0 ? U(e.ts[0]) : null;
                             bool offensive = t0 != null && u != null && t0.V.side != u.V.side;
+                            bool daoAttack = offensive && IsDaoPerson(u.V);
+                            // 仅下一次召唤等待魔影消散和人物回位，技能名与起手同步。
+                            if (daoAttack)
+                                while (activeSpirit != null || u.Off != Vector2.zero || u.Go.transform.localPosition != ToLocal(u.Pos)) yield return null;
+                            if (!e.followUp && e.skill != "attack" && e.skill != "bite" && u != null && s != null) Banner(u.V.name + " · " + s.name, 0.9f);
                             string pseq = u != null && t0 != null ? PetSeqFor(u, e.skill) : null;
                             if (pseq != null)
                             {
@@ -469,7 +483,7 @@ namespace GuiQin.Battle
                                 if (dly > 0f) yield return new WaitForSeconds(dly * (cue == null ? 0.85f : 1f));
                                 break;
                             }
-                            if (offensive && u.V.row == "person" && u.V.sprite?.StartsWith("b_dao_", StringComparison.Ordinal) == true)
+                            if (daoAttack)
                             {
                                 daoTargets = new List<BU>();
                                 foreach (int id in e.ts)
@@ -571,11 +585,15 @@ namespace GuiQin.Battle
             return dangmoSheets[key] = frames;
         }
 
+        static Sprite[] DaoPose(string key)
+        {
+            var size = Art.Size(key);
+            return size != null ? DangmoFrames(key, 4, 1, size[0], new Vector2(0.5f, 0f)) : null;
+        }
+
         IEnumerator DangmoCast(BU caster)
         {
-            string key = "bc_" + caster.V.sprite.Substring(2);
-            var size = Art.Size(key);
-            var pose = size != null ? DangmoFrames(key, 4, 1, size[0], new Vector2(0.5f, 0f)) : null;
+            var pose = caster.FrontPose ?? DaoPose("bc_" + caster.V.sprite.Substring(2));
             bool enemy = caster.V.side == "enemy";
             var spirit = DangmoFrames(enemy ? "fx_dangmo_front" : "fx_dangmo_spirit", 6, 6, 480f, new Vector2(225f / 480f, 0f));
             Vector2 foot = caster.Pos + caster.Off, anchor = foot;
@@ -664,6 +682,7 @@ namespace GuiQin.Battle
         IEnumerator DangmoEffect(Sprite[] frames, Vector2 from, float duration, float scale, bool flip = false, float? impactAngle = null)
         {
             var effect = new GameObject("dangmo");
+            if (!impactAngle.HasValue) activeSpirit = effect;
             effect.transform.SetParent(root, false);
             var sr = effect.AddComponent<SpriteRenderer>();
             sr.sortingOrder = impactAngle.HasValue ? 30001 : -2; sr.flipX = flip;

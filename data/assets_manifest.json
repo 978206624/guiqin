@@ -155,6 +155,30 @@
   "file": "assets/bc_dao_ty_m.webp",
   "bytes": 116514
  },
+ "bc_front_dao_dz": {
+  "file": "assets/bc_front_dao_dz.webp",
+  "bytes": 114518
+ },
+ "bc_front_dao_dz_m": {
+  "file": "assets/bc_front_dao_dz_m.webp",
+  "bytes": 98598
+ },
+ "bc_front_dao_qm": {
+  "file": "assets/bc_front_dao_qm.webp",
+  "bytes": 111432
+ },
+ "bc_front_dao_qm_m": {
+  "file": "assets/bc_front_dao_qm_m.webp",
+  "bytes": 91560
+ },
+ "bc_front_dao_ty": {
+  "file": "assets/bc_front_dao_ty.webp",
+  "bytes": 109852
+ },
+ "bc_front_dao_ty_m": {
+  "file": "assets/bc_front_dao_ty_m.webp",
+  "bytes": 90262
+ },
  "bc_mo_dj": {
   "file": "assets/bc_mo_dj.webp",
   "bytes": 120814

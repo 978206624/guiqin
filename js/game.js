@@ -1795,16 +1795,19 @@ function levelStats(L, m) {
 }
 
 function makeUnit(side, row, def, pos) {
-  const sz = AS.size[def.sprite], h = def.h, w = h * sz[0] / sz[1];
-  const flip = D.battleFacing[side === 'enemy' ? 'left' : 'right'].includes(def.sprite);
+  // 敌方道家正侧面图集首格兼作待机，职业判定仍用原战斗贴图名。
+  const key = side === 'enemy' && row === 'person' && def.sprite.startsWith('b_dao_') ? 'bc_front_' + def.sprite.slice(2) : null;
+  const front = key && IMG(key) && AS.size[key] ? key : null;
+  const sz = AS.size[front || def.sprite], h = def.h, w = h * sz[0] / sz[1];
+  const flip = !front && D.battleFacing[side === 'enemy' ? 'left' : 'right'].includes(def.sprite);
   const el = document.createElement('div'); el.className = 'unit ' + side + ' ' + row; el.style.setProperty('--ib', (-Math.random() * 2.6).toFixed(2) + 's');
-  el.innerHTML = '<div class="sh"></div><img alt="" src="' + IMG(def.sprite) + '" style="width:' + w + 'px;height:' + h + 'px;left:' + (-w / 2) + 'px' + (flip ? ';scale:-1 1' : '') + '">' +
+  el.innerHTML = '<div class="sh"></div><img alt="" src="' + IMG(front || def.sprite) + '" style="width:' + w + 'px;height:' + h + 'px;left:' + (-w / 2) + 'px' + (front ? ';object-fit:cover;object-position:left' : flip ? ';scale:-1 1' : '') + '">' +
     '<div class="tap" style="left:' + (-w / 2) + 'px;bottom:0;width:' + w + 'px;height:' + h + 'px"></div>' +
     '<div class="hpb" style="bottom:' + (h + 4) + 'px"><i></i></div><div class="stt"></div>' + (row === 'person' ? '<div class="nm" style="bottom:' + (h + 13) + 'px">' + def.name + '</div>' : '');
   el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px'; el.style.zIndex = Math.round(pos.y);
   $('units').appendChild(el);
   const st = def.stats;
-  const u = { side, row, sprite: def.sprite, name: def.name, el, pos, h, hp: st.hp, maxHp: st.maxHp, mp: st.mp || 0, maxMp: st.maxMp || 0, atk:
+  const u = { side, row, sprite: def.sprite, front, name: def.name, el, pos, h, hp: st.hp, maxHp: st.maxHp, mp: st.mp || 0, maxMp: st.maxMp || 0, atk:
       st.atk, def: st.def, matk: st.matk != null ? st.matk : st.atk, mdef: st.mdef != null ? st.mdef : st.def, crit: st.crit != null ? st.crit : 10,
       dodge: st.dodge || 0, spd: st.spd,
     kit: def.kit, pas: def.pas, cd: {}, alive: true, defending: false, ai: def.ai || 'attack', aggro: def.aggro || 1, data: def.data || null, magicAtk: !!def.magicAtk, st: {} };
@@ -2316,7 +2319,10 @@ function dodgeStep(t, from) {          // 闪避：向侧后方滑开一步
   petPlay(t, 'dodge');
   const s = t.side === 'ally' ? 1 : -1;
   t.el.classList.add('kb'); t.el.style.transform = 'translate(' + (s * 26) + 'px,-8px)';
-  setTimeout(() => { t.el.classList.remove('kb'); t.el.classList.add('ret'); t.el.style.transform = ''; setTimeout(() => t.el.classList.remove('ret'), 280); }, 150);
+  t.dodgeDone = new Promise(resolve => setTimeout(() => {
+    t.el.classList.remove('kb'); t.el.classList.add('ret'); t.el.style.transform = '';
+    setTimeout(() => { t.el.classList.remove('ret'); resolve(); }, 280);
+  }, 150));
 }
 function floatText(u, text, cls, lift = 0) {
   const f = document.createElement('div'); f.className = 'float ' + (cls || ''); f.textContent = text;
@@ -2333,12 +2339,13 @@ function fxAt(cls, u, ms, dy, style) {
   const e = document.createElement('div'); e.className = 'sfx ' + cls; e.style.left = u.pos.x + 'px'; e.style.top = (u.pos.y - (dy == null ? u.h * 0.45 : dy)) + 'px';
   if (style) e.style.cssText += style; $('units').appendChild(e); setTimeout(() => e.remove(), ms || 900);
 }
-const hasBc = u => !!(u.sprite && u.sprite.startsWith('b_') && AS.size['bc_' + u.sprite.slice(2)]);
+const castKey = u => u.front || (u.sprite && u.sprite.startsWith('b_') ? 'bc_' + u.sprite.slice(2) : null);
+const hasBc = u => !!AS.size[castKey(u)];
 async function castPose(u, onRelease, dangmo = false) {   // 施法动作：有逐帧施法图（bc_*，图像生成）就播帧动画，没有就退回整图摆动
-  const bc = u.sprite && u.sprite.startsWith('b_') ? 'bc_' + u.sprite.slice(2) : null;
+  const bc = castKey(u);
   if (bc && AS.size[bc] && u.el.querySelector('img')) {
     const img = u.el.querySelector('img'), sz = AS.size[bc], k = u.h / 126, w = sz[0] * k, h = sz[1] * k, d = document.createElement('div');
-    d.className = 'castanim'; d.style.cssText = 'left:' + (-w / 2) + 'px;width:' + w + 'px;height:' + h + 'px;background-image:url(' + IMG(bc) + ')' + (u.side === 'ally' ? '' : ';scale:-1 1');
+    d.className = 'castanim'; d.style.cssText = 'left:' + (-w / 2) + 'px;width:' + w + 'px;height:' + h + 'px;background-image:url(' + IMG(bc) + ')' + (u.side === 'ally' || u.front ? '' : ';scale:-1 1');
     u.el.insertBefore(d, img); img.style.visibility = 'hidden';
     const seq = dangmo ? [[0, 180], [1, 380], [2, 260], [3, 220]] : [[0, 130], [1, 170], [2, 260], [3, 200]];
     SND.cast();
@@ -2471,7 +2478,7 @@ function beginBattle(mode, title, teams, names) {
   for (const u of B.units) if (daoCaster(u)) {
     sheets.add(u.side === 'enemy' ? 'fx_dangmo_front' : 'fx_dangmo_spirit');
     sheets.add('fx_dangmo_hit');
-    if (hasBc(u)) sheets.add('bc_' + u.sprite.slice(2));
+    if (hasBc(u)) sheets.add(castKey(u));
   }
   B.castImages = [...sheets].filter(IMG).map(k => {
     const im = new Image(); im.src = IMG(k);
@@ -2755,10 +2762,12 @@ async function perform(u, act) {
   const s0 = D.skills[act.skill], km = u === B.player && B.mode !== 'arena' && curCls().skills ? skillMul(act.skill) : 1;
   const s = km === 1 ? s0 : Object.assign({}, s0, { power: s0.power && s0.power * km, heal: s0.heal && s0.heal * km, healPow: s0.healPow && s0.healPow * km });
   if (s.mp) { if (u.mp < s.mp) return perform(u, { type: 'skill', skill: 'attack', target: weakestOf(other(u.side)) }); u.mp -= s.mp; drawUnit(u); }
-  bmsg(act.skill === 'attack' || act.skill === 'bite' ? '' : u.name + ' · ' + s.name);
   // 竞技场主角使用通用立绘，职业仍以当前角色为准。
   const dangmo = daoCaster(u) && s.power > 0 && (s.target === 'one' || s.target === 'all') && IMG('fx_dangmo_hit') &&
     IMG(u.side === 'enemy' ? 'fx_dangmo_front' : 'fx_dangmo_spirit');
+  // 闪避回位走 CSS 固定时长，加速时可能晚于上一招结束。
+  if (dangmo && u.dodgeDone) await u.dodgeDone;
+  bmsg(act.skill === 'attack' || act.skill === 'bite' ? '' : u.name + ' · ' + s.name);
   if (!dangmo) castFx(u, act.skill);
   if (s.teamBuff || s.rage) {                      // 墨家：战魂歌（全队增益）/ 狂龙吼（自身舍防换伤）
     let relB; const relBp = new Promise(r => { relB = r; }), poseB = hasBc(u) ? castPose(u, relB) : (relB(), null);

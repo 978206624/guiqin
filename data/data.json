@@ -2926,7 +2926,13 @@
    "boss",
    "grunt",
    "kk_npc_zhw",
-   "wolf"
+   "wolf",
+   "b_dao_dz",
+   "b_dao_dz_m",
+   "b_dao_ty",
+   "b_dao_ty_m",
+   "b_dao_qm",
+   "b_dao_qm_m"
   ],
   "right": [
    "f_blade",
