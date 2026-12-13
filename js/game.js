@@ -2296,12 +2296,14 @@ function drawUnit(u) {
 // ---------- 战斗手感：顿帧 / 震屏 ----------
 // 音乐和音效暂时不做：SND 保留同名空接口，调用处不用改；以后要加声音只改这里
 const SND = { muted: true, toggle() { return true; }, unlock() {}, slash() {}, hit() {}, dodge() {}, cast() {}, release() {}, heal() {}, die() {}, win() {}, lose() {}, ui() {} };
-function shake(power, ms) {
+function shake(power, ms, screen = stage) {
   if (!CFG.shake) return;            // 震屏：对整个舞台做衰减抖动（Web Animations，不占用 transform）
-  if (reduce || !stage.animate) return;
+  if (reduce || !screen.animate) return;
   const n = 7, kf = [{ translate: '0 0' }];
   for (let i = 1; i < n; i++) { const a = power * (1 - i / n); kf.push({ translate: (i % 2 ? 1 : -1) * a * rnd(0.6, 1) + 'px ' + (i % 3 ? -1 : 1) * a * 0.6 + 'px' }); }
-  kf.push({ translate: '0 0' }); stage.animate(kf, { duration: ms || 260, easing: 'ease-out' });
+  kf.push({ translate: '0 0' });
+  if (screen !== stage) kf.forEach((f, i) => { f.scale = i ? 1 + power * (1 - i / n) / 360 : 1; });  // 震动时不露出画面边缘
+  screen.animate(kf, { duration: ms || 260, easing: 'ease-out' });
 }
 async function hitstop(ms) { const u = $('units'); u.classList.add('frozen'); await sleep(ms); u.classList.remove('frozen'); }
 function impactAt(u, crit) { const e = document.createElement('div'); e.className = 'impact' + (crit ? ' crit' : ''); e.style.left = u.pos.x + 'px'; e.style.top = (u.pos.y - u.h * 0.5) + 'px'; $('units').appendChild(e); setTimeout(() => e.remove(), 280); }
@@ -2316,9 +2318,9 @@ function dodgeStep(t, from) {          // 闪避：向侧后方滑开一步
   t.el.classList.add('kb'); t.el.style.transform = 'translate(' + (s * 26) + 'px,-8px)';
   setTimeout(() => { t.el.classList.remove('kb'); t.el.classList.add('ret'); t.el.style.transform = ''; setTimeout(() => t.el.classList.remove('ret'), 280); }, 150);
 }
-function floatText(u, text, cls) {
+function floatText(u, text, cls, lift = 0) {
   const f = document.createElement('div'); f.className = 'float ' + (cls || ''); f.textContent = text;
-  f.style.left = u.pos.x + rnd(-14, 14) + 'px'; f.style.top = (u.pos.y - u.h - 20) + 'px';
+  f.style.left = u.pos.x + rnd(-14, 14) + 'px'; f.style.top = (u.pos.y - u.h - 20 - lift) + 'px';
   $('units').appendChild(f); setTimeout(() => f.remove(), 950);
 }
 function slashFx(u, fire) {
@@ -2332,24 +2334,89 @@ function fxAt(cls, u, ms, dy, style) {
   if (style) e.style.cssText += style; $('units').appendChild(e); setTimeout(() => e.remove(), ms || 900);
 }
 const hasBc = u => !!(u.sprite && u.sprite.startsWith('b_') && AS.size['bc_' + u.sprite.slice(2)]);
-async function castPose(u, onRelease) {   // 施法动作：有逐帧施法图（bc_*，图像生成）就播帧动画，没有就退回整图摆动
+async function castPose(u, onRelease, dangmo = false) {   // 施法动作：有逐帧施法图（bc_*，图像生成）就播帧动画，没有就退回整图摆动
   const bc = u.sprite && u.sprite.startsWith('b_') ? 'bc_' + u.sprite.slice(2) : null;
   if (bc && AS.size[bc] && u.el.querySelector('img')) {
     const img = u.el.querySelector('img'), sz = AS.size[bc], k = u.h / 126, w = sz[0] * k, h = sz[1] * k, d = document.createElement('div');
     d.className = 'castanim'; d.style.cssText = 'left:' + (-w / 2) + 'px;width:' + w + 'px;height:' + h + 'px;background-image:url(' + IMG(bc) + ')' + (u.side === 'ally' ? '' : ';scale:-1 1');
     u.el.insertBefore(d, img); img.style.visibility = 'hidden';
-    const seq = [[0, 130], [1, 170], [2, 260], [3, 200]];
+    const seq = dangmo ? [[0, 180], [1, 380], [2, 260], [3, 220]] : [[0, 130], [1, 170], [2, 260], [3, 200]];
     SND.cast();
     for (const [f, ms] of seq) { d.style.backgroundPosition = (f * 100 / 3) + '% 0'; if (f === 2) { SND.release(); onRelease && onRelease(); } await sleep(ms); }
     d.remove(); img.style.visibility = ''; return;
   }
-  u.el.style.setProperty('--d', u.side === 'ally' ? -1 : 1); u.el.classList.add('cast'); SND.cast(); await sleep(300); SND.release(); onRelease && onRelease(); await sleep(420); u.el.classList.remove('cast');
+  const img = dangmo && u.el.querySelector('img');
+  if (dangmo) await sleep(180);
+  if (img) img.style.animationDuration = (860 / CFG.speed) + 'ms';
+  u.el.style.setProperty('--d', u.side === 'ally' ? -1 : 1);
+  if (!dangmo || !reduce) u.el.classList.add('cast');
+  SND.cast(); await sleep(dangmo ? 380 : 300); SND.release(); onRelease && onRelease();
+  await sleep(dangmo ? 480 : 420); u.el.classList.remove('cast');
+  if (img) img.style.animationDuration = '';
 }
 function castFx(u, id) {                       // 出手者一侧：乐声起势
   const k = SKILL_FX[id]; if (!k) return;
   const ck = CAST_FX[id];
   if (ck && AS.img['fxc_' + ck] && (ck === 'wave' || ck === 'mist' || ck === 'soul' || ck === 'chain')) { castSheet(ck, u, { face: u.side === 'ally' ? 1 : -1, dx: u.side === 'ally' ? -34 : 34, up: 1.6, w: ck === 'chain' ? 260 : 320 }); }
   ['wave', 'wave b', 'wave c'].forEach(c => fxAt(c, u, 800, 6));
+}
+// 道家攻击：每次出手只召唤一个魔女，掌前释放后在实际命中的目标上播放爆光。
+const DANGMO = {
+  spirit: { w: 480, h: 384, cols: 6, rows: 6, ax: 225, ay: 384, ms: 1200 },
+  hit: { w: 376, h: 352, cols: 5, rows: 4, ax: 188, ay: 176, ms: 600 }
+};
+function daoCaster(u) {
+  return u.row === 'person' && (u === B.player ? curCls().sect === '道家' : u.sprite.startsWith('b_dao_'));
+}
+function dangmoFx(kind, x, y, size, flip = false, angle = 0) {
+  const { w, h, cols, rows, ax, ay, ms } = DANGMO[kind];
+  const sheet = flip ? 'front' : kind;
+  const e = document.createElement('div');
+  e.className = 'sfx dangmo-' + kind;
+  e.style.cssText = 'left:' + (x - ax) + 'px;top:' + (y - ay) + 'px;width:' + w + 'px;height:' + h
+    + 'px;background:url(' + IMG('fx_dangmo_' + sheet) + ') no-repeat;background-size:' + cols * w + 'px ' + rows * h
+    + 'px;transform-origin:' + ax + 'px ' + ay + 'px;transform:scale(' + (flip ? -size : size) + ',' + size + ') rotate(' + angle + 'rad)';
+  let shade;
+  if (kind === 'spirit') {
+    e.style.zIndex = 0;      // 魔影在单位与血条后方
+    if (!reduce) {
+      // 背景图和单位层之间做正片叠底，保持角色、飘字和操作栏的亮度。
+      shade = document.createElement('div');
+      shade.style.cssText = 'position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;background:#8773b0';
+      $('units').before(shade);
+    }
+  }
+  $('units').appendChild(e);
+  const start = performance.now(), duration = ms / CFG.speed;
+  const step = now => {
+    const p = Math.max(0, (now - start) / duration);
+    if (!e.isConnected || p >= 1) { shade?.remove(); e.remove(); return; }
+    if (shade) shade.style.opacity = Math.max(0, Math.min(1, p * ms / 230, (950 - p * ms) / 350));
+    const frame = Math.floor((reduce ? .3 : p) * cols * rows);
+    if (kind === 'hit' && frame >= 2) e.style.zIndex = 1;  // 爆光后露出受击者，碎晶留在原地
+    e.style.backgroundPosition = -(frame % cols) * w + 'px ' + -Math.floor(frame / cols) * h + 'px';
+    if (reduce) { e.style.opacity = .55; setTimeout(() => e.remove(), 150); return; }
+    requestAnimationFrame(step);
+  };
+  step(start);
+}
+// 先定住受击姿势，再沿来袭方向后退并回弹。只旋转人物或宠物，不旋转血条。
+function dangmoRecoil(t, from, crit, hold) {
+  if (reduce || !t.el.animate) return;
+  const dx = t.pos.x - from.pos.x, dy = t.pos.y - from.pos.y;
+  const k = (crit ? 40 : 28) / (Math.hypot(dx, dy) || 1), tilt = (dx < 0 ? -1 : 1) * (crit ? 16 : 11);
+  const timing = { delay: hold / CFG.speed, duration: 320 / CFG.speed, fill: 'backwards' };
+  const move = n => dx * k * n + 'px ' + dy * k * n + 'px';
+  t.el.animate([
+    { translate: move(0), easing: 'ease-out' }, { translate: move(1), offset: .24, easing: 'ease-in-out' },
+    { translate: move(-.12), offset: .8, easing: 'ease-out' }, { translate: move(0) }
+  ], timing);
+  const body = t.pa?.d || t.el.querySelector('img');
+  body.animate([
+    { rotate: tilt * .28 + 'deg', filter: 'brightness(2.2)' },
+    { rotate: tilt + 'deg', filter: 'brightness(1.35)', offset: .24, easing: 'ease-in-out' },
+    { rotate: -tilt * .14 + 'deg', filter: 'none', offset: .8 }, { rotate: '0deg', filter: 'none' }
+  ], timing);
 }
 // 高清光效：4×2 = 8 帧的精灵表（art-src/fx，图像生成重画），黑底，用 screen 混合叠在战场上；缺图时退回下面的代码绘制版
 function sheetFx(k, u, scale) {
@@ -2399,6 +2466,18 @@ function beginBattle(mode, title, teams, names) {
     const list = teams[side][row === 'person' ? 'persons' : 'pets'];
     list.forEach((def, i) => { const u = makeUnit(side, row, def, slotPos(side, row, i, list.length)); if (def.me) B.player = u; });
   }));
+  // 在选择指令时提前解码本场用到的图集，首招也能看清起势和命中首帧。
+  const sheets = new Set();
+  for (const u of B.units) if (daoCaster(u)) {
+    sheets.add(u.side === 'enemy' ? 'fx_dangmo_front' : 'fx_dangmo_spirit');
+    sheets.add('fx_dangmo_hit');
+    if (hasBc(u)) sheets.add('bc_' + u.sprite.slice(2));
+  }
+  B.castImages = [...sheets].filter(IMG).map(k => {
+    const im = new Image(); im.src = IMG(k);
+    if (im.decode) im.decode().catch(() => {});
+    return im;
+  });
   if (mode === 'arena') $('hudLv').textContent = D.arena.lv;
   drawUnit(B.player); drawCmd(); loop();
 }
@@ -2487,7 +2566,14 @@ function petSkillIds(pet) {
 }
 function drawCmd() {
   const names = [['attack', '攻击'], ['skill', '技能'], ['item', '道具'], ['defend', '防御'], ['flee', B.mode === 'arena' ? '认输' : '逃跑'], ['auto', '自动']];
-  $('cmdBtns').innerHTML = names.map(n => '<button type="button" class="tbtn' + (n[0] === 'auto' && B.auto ? ' red' : '') + '" data-cmd="' + n[0] + '"' + (B.petOrder && (n[0] === 'item' || n[0] === 'flee') ? ' disabled' : '') + '>' + n[1] + '</button>').join('');
+  $('cmd').style.backgroundImage = 'url(' + IMG('cmd_bar') + ')';
+  $('cmdBtns').innerHTML = names.map(([id, label]) => {
+    const active = id === 'auto' && B.auto;
+    const disabled = B.petOrder && (id === 'item' || id === 'flee');
+    return '<button type="button" class="' + (active ? 'active' : '') + '" data-cmd="' + id + '"' +
+      (disabled ? ' disabled' : '') + (id === 'auto' ? ' aria-pressed="' + !!active + '"' : '') + '>' +
+      '<img alt="" src="' + IMG('cmd_' + id) + '"><span>' + (active ? '取消' : label) + '</span></button>';
+  }).join('');
 }
 $('cmdBtns').addEventListener('click', e => { const b = e.target.closest('[data-cmd]'); if (b) onCmd(b.dataset.cmd); });
 $('cmdList').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b && !b.disabled) onPick(b.dataset.pick); });
@@ -2495,9 +2581,9 @@ function chooseAction(pet = null) {
   B.petOrder = pet;
   $('cmdList').innerHTML = '';
   drawCmd();
-  tip(pet ? '请选择宠物行动 · ' + pet.name : '请选择主角行动');
+  tip(pet ? '宠物行动 · ' + pet.name : '请选择主角行动');
   return new Promise(res => {
-    B.resolve = a => { B.resolve = null; B.petOrder = null; B.picking = null; clearInterval(B.clock); living('enemy').forEach(u => u.el.classList.remove('pick')); res(a); };
+    B.resolve = a => { B.resolve = null; B.petOrder = null; B.picking = null; drawCmd(); clearInterval(B.clock); living('enemy').forEach(u => u.el.classList.remove('pick')); res(a); };
     let left = TURN_SECONDS; $('bclock').textContent = left;
     clearInterval(B.clock);
     B.clock = setInterval(() => { left--; $('bclock').textContent = Math.max(0, left); if (left <= 0 && B.resolve) B.resolve(pet ? { type: 'defend' } : autoAct()); }, 1000);
@@ -2521,6 +2607,7 @@ function onCmd(cmd) {
   const pet = B.petOrder;
   if (pet && (cmd === 'item' || cmd === 'flee')) return;
   B.picking = null; living('enemy').forEach(u => u.el.classList.remove('pick'));
+  $('cmdBtns').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.cmd === cmd));
   if (cmd === 'attack') pickTarget(t => ({ type: 'skill', skill: pet ? petSkillIds(pet)[0] : 'attack', target: t }));
   else if (cmd === 'defend') B.resolve({ type: 'defend' });
   else if (cmd === 'flee') B.resolve({ type: 'flee' });
@@ -2669,7 +2756,10 @@ async function perform(u, act) {
   const s = km === 1 ? s0 : Object.assign({}, s0, { power: s0.power && s0.power * km, heal: s0.heal && s0.heal * km, healPow: s0.healPow && s0.healPow * km });
   if (s.mp) { if (u.mp < s.mp) return perform(u, { type: 'skill', skill: 'attack', target: weakestOf(other(u.side)) }); u.mp -= s.mp; drawUnit(u); }
   bmsg(act.skill === 'attack' || act.skill === 'bite' ? '' : u.name + ' · ' + s.name);
-  castFx(u, act.skill);
+  // 竞技场主角使用通用立绘，职业仍以当前角色为准。
+  const dangmo = daoCaster(u) && s.power > 0 && (s.target === 'one' || s.target === 'all') && IMG('fx_dangmo_hit') &&
+    IMG(u.side === 'enemy' ? 'fx_dangmo_front' : 'fx_dangmo_spirit');
+  if (!dangmo) castFx(u, act.skill);
   if (s.teamBuff || s.rage) {                      // 墨家：战魂歌（全队增益）/ 狂龙吼（自身舍防换伤）
     let relB; const relBp = new Promise(r => { relB = r; }), poseB = hasBc(u) ? castPose(u, relB) : (relB(), null);
     await relBp;
@@ -2726,22 +2816,37 @@ async function perform(u, act) {
   if (s.selfVuln) { u.st.vuln = { turns: s.selfVuln + 1 }; floatText(u, '易伤', 'info'); refreshFx(u); }
   if (s.selfCost) { const c = Math.round(u.maxHp * s.selfCost); u.hp = Math.max(1, u.hp - c); floatText(u, '-' + c, 'info'); drawUnit(u); }
   // 时间轴：预备（后撤）→ 冲刺 → 释放点（特效/伤害/受击/顿帧/震屏/音效同帧）→ 收招回位
-  const pseq = petSeqFor(u, act.skill), music = !!SKILL_FX[act.skill] || !!pseq, t0 = targets[0], k = pseq ? 0 : music ? 0.22 : s.target === 'all' ? 0.4 : 0.7;
+  const pseq = petSeqFor(u, act.skill), music = dangmo || !!SKILL_FX[act.skill] || !!pseq, t0 = targets[0], k = pseq ? 0 : music ? 0.22 : s.target === 'all' ? 0.4 : 0.7;
   const ux = t0.pos.x - u.pos.x, uy = t0.pos.y - u.pos.y, UL = Math.hypot(ux, uy) || 1;
   u.el.style.zIndex = 1500;
   if (!music) {                                   // 预备动作：向后蓄一下
     u.el.classList.add('kb'); u.el.style.transform = 'translate(' + (-ux / UL * 16) + 'px,' + (-uy / UL * 8) + 'px) scale(1.02,.96)'; await sleep(110);
     u.el.classList.remove('kb');
   }
-  u.el.classList.add('mv'); u.el.style.transform = 'translate(' + (ux * k) + 'px,' + (uy * k) + 'px)';
-  await sleep(pseq ? 60 : music ? 170 : 130); u.el.classList.remove('mv');
+  if (dangmo) {
+    const enemy = u.side === 'enemy';
+    // 前排贴近掌心时，魔影收后，避免把蓄力误看成提前命中。
+    const near = !enemy && foes.some(t => t.row === 'pet'), size = near ? .84 : 1;
+    const { ax, w } = DANGMO.spirit, left = (enemy ? w - ax : ax) * size;
+    const spiritX = Math.max(left, Math.min(720 - w * size + left, u.pos.x + (near ? 20 : 0)));
+    dangmoFx('spirit', spiritX, u.pos.y, size, enemy);
+  } else {
+    u.el.classList.add('mv'); u.el.style.transform = 'translate(' + (ux * k) + 'px,' + (uy * k) + 'px)';
+    await sleep(pseq ? 60 : music ? 170 : 130); u.el.classList.remove('mv');
+  }
   let released = false, relA;
   const releasedA = new Promise(resolve => { relA = () => { released = true; resolve(); }; });
   const cue = PET_CUES[act.skill];
   if (pseq && act.skill === 'ss_ts') soulWindup(u, t0, () => released);
   if (pseq && cue) petCharge(u, t0, cue, () => released);
-  const poseA = pseq ? petPlay(u, pseq, relA, act.skill === 'ss_ts' ? 1.65 : petWindupScale(u, pseq, cue)) : (music || (s.melee && hasBc(u))) ? castPose(u, relA) : (relA(), null);
+  const poseA = pseq ? petPlay(u, pseq, relA, act.skill === 'ss_ts' ? 1.65 : petWindupScale(u, pseq, cue)) : (music || (s.melee && hasBc(u))) ? castPose(u, relA, dangmo) : (relA(), null);
   await releasedA;
+  const reactions = dangmo ? [] : null;
+  const groupScale = dangmo && targets.length > 1 ? Math.max(.4, Math.min(.64, .64 * Math.sqrt(3 / targets.length))) : 1;
+  if (dangmo) {
+    await sleep(140);              // 560ms 推掌，700ms 同时命中。
+    if (!u.el.isConnected) return;
+  }
   if (!music) { if (s.fire || magic) SND.release(); else SND.slash(); }
   let anyCrit = false, anyHit = false;
   for (let strike = 0; strike < (s.strikes || 1); strike++) {
@@ -2753,8 +2858,9 @@ async function perform(u, act) {
         : Math.max(...fxTargets.map((t, i) => petFx(u, act.skill, t, i) || 0));
       if (dly) await sleep(dly * (cue ? 1 : 0.85));
     }
+    const stagger = !dangmo && targets.length > 1;
     for (const t of targets) {
-      if (Math.random() * 100 < (t.dodge || 0)) { floatText(t, '闪避', 'miss'); SND.dodge(); dodgeStep(t, u); if (targets.length > 1) await sleep(60); continue; }
+      if (Math.random() * 100 < (t.dodge || 0)) { floatText(t, '闪避', 'miss'); SND.dodge(); dodgeStep(t, u); if (stagger) await sleep(60); continue; }
       const crit = Math.random() * 100 < ((u.crit != null ? u.crit : 10) + (s.critUp || 0));
       let dmg = (magic ? u.matk : u.atk) * s.power * rnd(0.9, 1.1) * (crit ? 1.5 : 1) - (magic ? t.mdef : t.def) * 0.6;
       if (s.vsMark && t.st.mark) dmg *= s.vsMark;
@@ -2777,21 +2883,29 @@ async function perform(u, act) {
       if (tp.baoti && t._bt) dmg *= 1 - 0.1 * t._bt;                       // 混元霸体：每层 -10% 受伤
       if (tp.hurtStack && t._hs) dmg *= 1 - Math.min(tp.hurtStack.max, t._hs) * tp.hurtStack.step;   // 仙魔真诀：每受伤一次，减伤叠加
       dmg = Math.max(1, Math.round(dmg));
-      if (t.invul) { floatText(t, '无敌', 'miss'); if (targets.length > 1) await sleep(60); continue; }
-      if (t.guard > 0) { t.guard--; floatText(t, '抵挡', 'miss'); SND.dodge(); if (targets.length > 1) await sleep(60); continue; }
-      if (t.absorb > 0) { t.absorb--; if (!t.absorb) clearStatus(t, 'absorb'); t.hp = Math.min(t.maxHp, t.hp + dmg); floatText(t, '+' + dmg, 'heal'); SND.heal(); drawUnit(t); if (targets.length > 1) await sleep(60); continue; }
+      if (t.invul) { floatText(t, '无敌', 'miss'); if (stagger) await sleep(60); continue; }
+      if (t.guard > 0) { t.guard--; floatText(t, '抵挡', 'miss'); SND.dodge(); if (stagger) await sleep(60); continue; }
+      if (t.absorb > 0) { t.absorb--; if (!t.absorb) clearStatus(t, 'absorb'); t.hp = Math.min(t.maxHp, t.hp + dmg); floatText(t, '+' + dmg, 'heal'); SND.heal(); drawUnit(t); if (stagger) await sleep(60); continue; }
       t.hp = Math.max(0, t.hp - dmg); anyHit = true; anyCrit = anyCrit || crit;
       if (t.hp <= 0 && tp.deathWard && !t._dw) { t._dw = true; t.hp = 1; t.invul = 2; t._dmgBuff = 0.5; floatText(t, '绝杀咒印', 'heal'); SND.heal(); }
       if (t.hp <= 0 && tp.revive && !t._rv) { t._rv = true; t.hp = Math.round(t.maxHp * tp.revive); floatText(t, tp.reviveText || '神龙祝福', 'heal'); SND.heal(); if (tp.reviveAtk) { t.atk = Math.round(t.atk * (1 + tp.reviveAtk)); t.matk = Math.round(t.matk * (1 + tp.reviveAtk)); } }
       if (t.hp <= 0 && tp.lethalStun && !t._ls) { t._ls = true; u.st.stun = { turns: 1 }; u._take2 = 1; floatText(u, '定身', 'info'); refreshFx(u); }
-      if (!petHitFx(u, t, act.skill, crit)) {
+      if (dangmo) {
+        const angle = Math.atan2(t.pos.y - u.pos.y, t.pos.x - u.pos.x) - .99;  // 图中主裂纹为 0.99 弧度
+        dangmoFx('hit', t.pos.x, t.pos.y - t.h * .5, groupScale * (crit ? 1.12 : 1), false, angle);
+      } else if (!petHitFx(u, t, act.skill, crit)) {
         if (!skillHitFx(act.skill, t)) slashFx(t, !!s.fire);
         impactAt(t, crit);
       }
       SND.hit(crit);
       floatText(t, (crit ? '暴击 ' : '') + '-' + dmg, crit ? 'crit' : dmg >= t.maxHp * 0.25 ? 'big' : '');
-      t.el.classList.remove('hit'); void t.el.offsetWidth; t.el.classList.add('hit'); petPlay(t, 'hit');
-      knock(t, u, crit ? 30 : 15);
+      t.el.classList.remove('hit');
+      if (dangmo) reactions.push([t, crit]);
+      else {
+        void t.el.offsetWidth; t.el.classList.add('hit');
+        knock(t, u, crit ? 30 : 15);
+      }
+      petPlay(t, 'hit');
       if (s.lifesteal && u.alive) { const hv = Math.max(1, Math.round(dmg * s.lifesteal)); u.hp = Math.min(u.maxHp, u.hp + hv); floatText(u, '+' + hv, 'heal'); drawUnit(u); }
       drawUnit(t);
       if (t.hp <= 0 && tp.ownerAtk && B.player && B.player.alive && t.side === B.player.side) { B.player.atk = Math.round(B.player.atk * (1 + tp.ownerAtk)); B.player.matk = Math.round(B.player.matk * (1 + tp.ownerAtk)); floatText(B.player, '攻击 +' + Math.round(tp.ownerAtk * 100) + '%', 'info'); }
@@ -2807,14 +2921,19 @@ async function perform(u, act) {
         if (s.curse) { t._cu = Math.min(2, (t._cu || 0) + 1); if (t._cu <= 2) { t.atk = Math.round(t.atk * 0.9); t.matk = Math.round(t.matk * 0.9); } t.st.curse = { turns: 2 }; floatText(t, '天罚', 'info'); }
         if (s.bleed) { t.st.bleed = { turns: s.bleed.turns, v: Math.max(1, Math.round(t.maxHp * s.bleed.pct)) }; floatText(t, '流血', 'info'); }
         if (s.vuln) { t.st.vuln = { turns: s.vuln }; floatText(t, '易伤', 'info'); }
-        if (s.mark) { t.st.mark = { turns: s.mark }; floatText(t, '魔化', 'info'); }
-        if (s.slow) { if (!t.st.slow) { t._spd0 = t.spd; t._dg0 = t.dodge; t.spd = Math.round(t.spd * 0.8); t.dodge = Math.max(0, t.dodge - 10); } t.st.slow = { turns: s.slow }; floatText(t, '减速', 'info'); }
+        if (s.mark) { t.st.mark = { turns: s.mark }; floatText(t, '魔化', 'info', dangmo ? 35 : 0); }
+        if (s.slow) { if (!t.st.slow) { t._spd0 = t.spd; t._dg0 = t.dodge; t.spd = Math.round(t.spd * 0.8); t.dodge = Math.max(0, t.dodge - 10); } t.st.slow = { turns: s.slow }; floatText(t, '减速', 'info', dangmo ? 35 : 0); }
       }
       refreshFx(t);
-      if (targets.length > 1) await sleep(60);
+      if (stagger) await sleep(60);
     }
   }
-  if (anyHit) { shake(anyCrit ? 9 : targets.length > 1 ? 6 : 4, anyCrit ? 340 : 240); await hitstop(anyCrit ? 120 : 70); }
+  if (dangmo && anyHit) {
+    const hold = anyCrit ? 90 : 65;
+    for (const [t, crit] of reactions) dangmoRecoil(t, u, crit, hold);
+    shake(anyCrit ? 16 : 12, 210 / CFG.speed, $('battle'));
+    await hitstop(hold);
+  } else if (anyHit) { shake(anyCrit ? 9 : targets.length > 1 ? 6 : 4, anyCrit ? 340 : 240); await hitstop(anyCrit ? 120 : 70); }
   if (poseA) await poseA;
   await sleep(120);
   u.el.classList.add('ret'); u.el.style.transform = ''; u.el.style.zIndex = Math.round(u.pos.y);
@@ -2866,7 +2985,7 @@ function finish() {
 function leaveBattle() {
   if (!B.active) return;
   const arena = B.mode === 'arena';
-  B.active = false; stage.classList.remove('fight'); $('units').innerHTML = ''; B.units = [];
+  B.active = false; stage.classList.remove('fight'); $('units').innerHTML = ''; B.units = []; B.castImages = null;
   if (!arena) {
     // 打赢的敌人从地图上消失（重新进图会再出现）；打输回城
     if (B.over === 'win' && B.foe && B.foe.stage.tower) loadMap(M.id, { x: player.pos.x, y: player.pos.y });      // 玄兵塔：守卫留在原地（变灰），下一名守卫现身

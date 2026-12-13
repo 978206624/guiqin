@@ -1592,5 +1592,45 @@
  "idle_b_dao": {
   "file": "assets/idle_b_dao.webp",
   "bytes": 1141548
+ },
+ "cmd_bar": {
+  "file": "assets/cmd_bar.webp",
+  "bytes": 414294
+ },
+ "cmd_attack": {
+  "file": "assets/cmd_attack.webp",
+  "bytes": 107534
+ },
+ "cmd_skill": {
+  "file": "assets/cmd_skill.webp",
+  "bytes": 113030
+ },
+ "cmd_item": {
+  "file": "assets/cmd_item.webp",
+  "bytes": 96342
+ },
+ "cmd_defend": {
+  "file": "assets/cmd_defend.webp",
+  "bytes": 103252
+ },
+ "cmd_flee": {
+  "file": "assets/cmd_flee.webp",
+  "bytes": 89500
+ },
+ "cmd_auto": {
+  "file": "assets/cmd_auto.webp",
+  "bytes": 98700
+ },
+ "fx_dangmo_hit": {
+  "file": "assets/fx_dangmo_hit.webp",
+  "bytes": 791212
+ },
+ "fx_dangmo_spirit": {
+  "file": "assets/fx_dangmo_spirit.webp",
+  "bytes": 2614400
+ },
+ "fx_dangmo_front": {
+  "file": "assets/fx_dangmo_front.webp",
+  "bytes": 2482502
  }
 }

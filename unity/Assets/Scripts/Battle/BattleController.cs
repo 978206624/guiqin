@@ -27,18 +27,20 @@ namespace GuiQin.Battle
             public UnitView V; public GameObject Go; public Transform BodyT; public SpriteRenderer Body, Shadow, Ward;
             public Vector2 Pos, Home, Off; public int Hp, MaxHp, Mp; public bool Alive = true; public float W, H, Phase;
             public RectTransform Label; public RectTransform Fill; public Text St; public Dictionary<string, int> Sts = new Dictionary<string, int>();
-            public float Tint;
+            public float Tint, SpiritUntil, HoldUntil;
             public PetAnim Pa;                       // 神兽逐帧动画（有图集的单位才有）
         }
         class Fl { public Text T; public Vector3 World; public float Age, Life; }
 
         Camera cam; Transform root; Canvas labels; RectTransform ui;
+        SpriteRenderer backdrop;
+        float daoShakeT, daoShakePower;
         BattleView view; Func<BattleCmd, Task<Result<BattleRoundResp>>> send; Action<BattleEnd> onDone; Action<string> toast;
         readonly Dictionary<int, BU> units = new Dictionary<int, BU>();
         readonly List<Fl> floats = new List<Fl>();
         Text roundText, clockText, bannerText, tipText;
         Action<int, int, int, int> onVitals, onPetVitals;
-        RectTransform cmdPanel, listRoot; ScrollRect commandScroll; Button autoBtn; Text autoLabel;
+        RectTransform cmdPanel, listRoot; ScrollRect commandScroll; Text[] commandLabels;
         GameObject resultPanel;
         Button[] commandButtons;
         bool auto, waitingCmd, finished; float shakeT, shakePower, bannerT; int round;
@@ -85,7 +87,7 @@ namespace GuiQin.Battle
             if (bgSprite != null)
             {
                 var bg = new GameObject("bg"); bg.transform.SetParent(root, false);
-                var sr = bg.AddComponent<SpriteRenderer>(); sr.sprite = bgSprite; sr.sortingOrder = -10000;
+                backdrop = bg.AddComponent<SpriteRenderer>(); backdrop.sprite = bgSprite; backdrop.sortingOrder = -10000;
                 bg.transform.localScale = new Vector3(1f, 12.8f / bgSprite.bounds.size.y, 1f);
             }
             labels = Ui.MakeCanvas("BattleLabels", 5, transform);
@@ -163,14 +165,16 @@ namespace GuiQin.Battle
             bannerText = WebUi.Title(Ui.Label("banner", ui, "", 30, WebUi.Amber, TextAnchor.MiddleCenter));
             WebUi.At(bannerText.rectTransform, 110, 196, 500, 45);
             Shadow(bannerText);
-            var panel = WebUi.Gradient("cmd", ui, WebUi.C("#120c208c"), WebUi.C("#120c20f2"));
-            panel.raycastTarget = true;
+            var panel = Ui.Box("cmd", ui, Color.white);
+            panel.sprite = Art.One("cmd_bar");
             cmdPanel = panel.rectTransform;
-            WebUi.At(cmdPanel, 0, 1030, 720, 242);
-            tipText = Ui.Label("tip", panel.transform, "", 17, WebUi.Text, TextAnchor.MiddleCenter);
-            WebUi.At(tipText.rectTransform, 14, 8, 692, 31);
-            var viewport = Ui.Box("listViewport", panel.transform, Color.clear);
-            WebUi.At(viewport.rectTransform, 14, 44, 692, 104);
+            WebUi.At(cmdPanel, 0, 1046, 720, 224);
+            tipText = Ui.Label("tip", panel.transform, "行动中", 19, WebUi.C("#ffe2a0"), TextAnchor.MiddleCenter);
+            WebUi.At(tipText.rectTransform, 285, 30, 150, 44);
+            tipText.resizeTextForBestFit = true;
+            tipText.resizeTextMinSize = 13;
+            tipText.resizeTextMaxSize = 19;
+            var viewport = Ui.Box("listViewport", panel.transform, WebUi.C("#0c1b30f5"));
             viewport.gameObject.AddComponent<RectMask2D>();
             listRoot = Ui.Rect("list", viewport.transform);
             listRoot.pivot = Vector2.up;
@@ -182,14 +186,30 @@ namespace GuiQin.Battle
             commandScroll.movementType = ScrollRect.MovementType.Clamped;
 
             string[][] bs = { new[] { "attack", "攻击" }, new[] { "skill", "技能" }, new[] { "item", "道具" }, new[] { "defend", "防御" }, new[] { "flee", "逃跑" }, new[] { "auto", "自动" } };
+            ResizeCommands(0);
+            var divider = Ui.Box("divider", panel.transform, WebUi.C("#daa45099"));
+            WebUi.At(divider.rectTransform, 576, 93, 2, 106);
             commandButtons = new Button[bs.Length];
+            commandLabels = new Text[bs.Length];
             for (int i = 0; i < bs.Length; i++)
             {
                 string id = bs[i][0];
-                var btn = Ui.Btn("b_" + id, panel.transform, bs[i][1], 20, WebUi.Purple, () => OnCmd(id));
-                WebUi.At((RectTransform)btn.transform, 14 + i * 117, 150, 108, 54);
+                var hit = Ui.Box("b_" + id, panel.transform, Color.clear);
+                WebUi.At(hit.rectTransform, 36 + i * 108, 77, 108, 139);
+                var icon = Ui.Box("icon", hit.transform, Color.white);
+                icon.sprite = Art.One("cmd_" + id, true);
+                icon.raycastTarget = false;
+                if (i < 2) WebUi.At(icon.rectTransform, 4, 0, 100, 109);
+                else WebUi.At(icon.rectTransform, 11, 14, 86, 86);
+                var label = Ui.Label("label", hit.transform, bs[i][1], 23, WebUi.C("#ffe8b5"), TextAnchor.MiddleCenter);
+                WebUi.At(label.rectTransform, 0, 103, 108, 30);
+                label.fontStyle = FontStyle.Bold;
+                Shadow(label);
+                commandLabels[i] = label;
+                var btn = hit.gameObject.AddComponent<Button>();
+                btn.targetGraphic = icon;
+                btn.onClick.AddListener(() => OnCmd(id));
                 commandButtons[i] = btn;
-                if (id == "auto") { autoBtn = btn; autoLabel = btn.GetComponentInChildren<Text>(); }
             }
             UpdateStat();
         }
@@ -213,16 +233,37 @@ namespace GuiQin.Battle
 
         void ResizeCommands(int count)
         {
-            listRoot.sizeDelta = new Vector2(692, Mathf.Max(104, ((count + 2) / 3) * 52));
+            int height = ((count + 2) / 3) * 52;
+            WebUi.At(commandScroll.viewport, 14, -Mathf.Min(height, 104), 692, Mathf.Min(height, 104));
+            commandScroll.gameObject.SetActive(count > 0);
+            listRoot.sizeDelta = new Vector2(692, height);
             listRoot.anchoredPosition = Vector2.zero;
             commandScroll.StopMovement();
         }
 
+        void HighlightCommand(string id = null)
+        {
+            for (int i = 0; i < commandButtons.Length; i++)
+            {
+                var btn = commandButtons[i];
+                bool selected = i == 5 ? auto : btn.name == "b_" + id;
+                btn.targetGraphic.rectTransform.localScale = Vector3.one * (selected ? 1.06f : 1f);
+                commandLabels[i].color = !btn.interactable ? WebUi.C("#857e72") : selected ? WebUi.C("#ffdb59") : WebUi.C("#ffe8b5");
+            }
+            commandLabels[5].text = auto ? "取消" : "自动";
+        }
+
         void OnCmd(string c)
         {
-            if (c == "auto") { auto = !auto; WebUi.Button(autoBtn, auto ? WebUi.Red : WebUi.Purple); autoLabel.text = auto ? "取消自动" : "自动"; if (auto && waitingCmd) Choose(new BattleCmd { type = "auto" }); return; }
+            if (c == "auto")
+            {
+                auto = !auto;
+                HighlightCommand();
+                if (auto && waitingCmd) Choose(new BattleCmd { type = "auto" });
+                return;
+            }
             if (!waitingCmd || (!petTurn && !me.Alive) || (petTurn && (c == "item" || c == "flee"))) return;
-            pickCb = null; ClearList();
+            pickCb = null; ClearList(); HighlightCommand(c);
             if (c == "attack")
             {
                 string skill = petTurn ? view.petSkills[0].id : "attack";
@@ -306,7 +347,8 @@ namespace GuiQin.Battle
             petTurn = choosePet; waitingCmd = true; seconds = view.turnSeconds;
             for (int i = 0; i < commandButtons.Length; i++)
                 commandButtons[i].interactable = !choosePet || (i != 2 && i != 4);
-            tipText.text = choosePet ? "请选择宠物行动 · " + pet.V.name : "请选择主角行动";
+            HighlightCommand();
+            tipText.text = choosePet ? "宠物行动 · " + pet.V.name : "请选择主角行动";
         }
 
         void Choose(BattleCmd c)
@@ -325,7 +367,7 @@ namespace GuiQin.Battle
                 chosen.petTarget = c.target;
             }
             else chosen = c;
-            waitingCmd = false; tipText.text = ""; clockText.text = "";
+            waitingCmd = false; HighlightCommand(); tipText.text = "行动中"; clockText.text = "";
         }
 
         // ---------------- 主流程 ----------------
@@ -374,17 +416,21 @@ namespace GuiQin.Battle
         IEnumerator Play(List<BattleEvent> evs)
         {
             BU actor = null; bool away = false;
+            List<BU> daoTargets = null;
+            float groupScale = 0f;
             foreach (var e in evs)
             {
                 if (away && (e.t == "round" || e.t == "act" || e.t == "stun" || e.t == "defend" || e.t == "flee"))
                 { yield return Move(actor, actor.Home, 0.18f); away = false; yield return new WaitForSeconds(0.08f); }
                 var u = U(e.u);
+                bool grouped = groupScale > 0f && daoTargets.Count > 0;
                 switch (e.t)
                 {
                     case "round": break;
                     case "act":
                         {
                             actor = u; var s = SkillOf(e.skill);
+                            daoTargets = null; groupScale = 0f;
                             if (!e.followUp && e.skill != "attack" && e.skill != "bite" && u != null && s != null) Banner(u.V.name + " · " + s.name, 0.9f);
                             var t0 = e.ts != null && e.ts.Length > 0 ? U(e.ts[0]) : null;
                             bool offensive = t0 != null && u != null && t0.V.side != u.V.side;
@@ -423,6 +469,18 @@ namespace GuiQin.Battle
                                 if (dly > 0f) yield return new WaitForSeconds(dly * (cue == null ? 0.85f : 1f));
                                 break;
                             }
+                            if (offensive && u.V.row == "person" && u.V.sprite?.StartsWith("b_dao_", StringComparison.Ordinal) == true)
+                            {
+                                daoTargets = new List<BU>();
+                                foreach (int id in e.ts)
+                                {
+                                    var target = U(id);
+                                    if (target != null && target.Alive && target.V.side != u.V.side) daoTargets.Add(target);
+                                }
+                                if (daoTargets.Count > 1) groupScale = Mathf.Clamp(0.64f * Mathf.Sqrt(3f / daoTargets.Count), 0.4f, 0.64f);
+                                if (daoTargets.Count > 0) yield return DangmoCast(u);
+                                break;
+                            }
                             if (offensive)
                             {
                                 float k = e.ts.Length > 1 ? 0.4f : 0.7f; yield return Move(u, Vector2.Lerp(u.Home, t0.Home, k), 0.16f); away = true;
@@ -436,20 +494,41 @@ namespace GuiQin.Battle
                         if (u != null)
                         {
                             SetHp(u, e.hp);
-                            if (!PlayPetImpact(actor, u, e.skill, e.crit))
+                            bool daoHit = daoTargets != null && daoTargets.Contains(u);
+                            bool hasImpact = daoHit ? PlayDangmoImpact(u, actor, e.crit, groupScale) : PlayPetImpact(actor, u, e.skill, e.crit);
+                            if (!hasImpact)
                                 Burst(u, e.crit ? new Color(1f, 0.8f, 0.3f) : Color.white, 0.2f, e.crit ? 1.3f : 0.8f, 0.25f, false);
                             Float(u, (e.crit ? "暴击 " : "") + "-" + e.v, e.crit ? "crit" : e.v >= u.MaxHp * 0.25f ? "big" : "");
-                            Shake(e.crit ? 0.09f : 0.04f, e.crit ? 0.34f : 0.22f);
-                            StartCoroutine(Flash(u, new Color(1f, 0.35f, 0.35f)));
+                            if (daoHit) StartCoroutine(DangmoRecoil(u, actor, e.crit));
+                            else
+                            {
+                                Shake(e.crit ? 0.09f : 0.04f, e.crit ? 0.34f : 0.22f);
+                                StartCoroutine(Flash(u, new Color(1f, 0.35f, 0.35f)));
+                                if (actor != null) StartCoroutine(Knock(u, actor, e.crit ? 30f : 15f));
+                            }
                             if (u.Pa != null) StartCoroutine(PetPlay(u, "hit", null));
-                            if (actor != null) StartCoroutine(Knock(u, actor, e.crit ? 30f : 15f));
-                            yield return new WaitForSeconds(0.28f);
+                            if (!grouped) yield return new WaitForSeconds(daoHit ? 0.4f : 0.28f);
                         }
                         break;
                     case "dot": if (u != null) { SetHp(u, e.hp); Float(u, string.IsNullOrEmpty(e.text) ? "-" + e.v : e.text + " -" + e.v, ""); yield return new WaitForSeconds(0.25f); } break;
-                    case "heal": if (u != null) { SetHp(u, e.hp); Float(u, "+" + e.v, "heal"); Burst(u, new Color(0.4f, 1f, 0.6f), 0.3f, 1f, 0.4f, true); yield return new WaitForSeconds(0.2f); } break;
-                    case "miss": if (u != null) { Float(u, e.text, "miss"); StartCoroutine(Dodge(u, actor)); if (u.Pa != null) StartCoroutine(PetPlay(u, "dodge", null)); yield return new WaitForSeconds(0.2f); } break;
-                    case "float": if (u != null) Float(u, e.text, e.kind); break;
+                    case "heal":
+                        if (u != null)
+                        {
+                            SetHp(u, e.hp); Float(u, "+" + e.v, "heal"); Burst(u, new Color(0.4f, 1f, 0.6f), 0.3f, 1f, 0.4f, true);
+                            if (!grouped) yield return new WaitForSeconds(0.2f);
+                        }
+                        break;
+                    case "miss":
+                        if (u != null)
+                        {
+                            Float(u, e.text, "miss"); StartCoroutine(Dodge(u, actor));
+                            if (u.Pa != null) StartCoroutine(PetPlay(u, "dodge", null));
+                            if (!grouped) yield return new WaitForSeconds(0.2f);
+                        }
+                        break;
+                    case "float":
+                        if (u != null) Float(u, e.text, e.kind, daoTargets != null && e.kind == "info" && u.V.side != actor.V.side ? 36f : 0f);
+                        break;
                     case "mp": if (u != null) { u.Mp = e.mp; UpdateStat(); } break;
                     case "status": if (u != null) { u.Sts[e.st] = e.turns; RefreshSt(u); } break;
                     case "unstatus": if (u != null) { u.Sts.Remove(e.st); RefreshSt(u); } break;
@@ -457,11 +536,148 @@ namespace GuiQin.Battle
                     case "stun": if (u != null) { Float(u, "眩晕", "info"); yield return new WaitForSeconds(0.4f); } break;
                     case "revive": if (u != null) { u.Alive = true; u.Body.color = Color.white; u.Shadow.enabled = true; SetHp(u, e.hp); Float(u, "复活", "heal"); yield return new WaitForSeconds(0.4f); } break;
                     case "flee": Banner(e.text, 1.2f); yield return new WaitForSeconds(0.7f); break;
-                    case "die": if (u != null) { u.Alive = false; u.Sts.Clear(); RefreshSt(u); yield return Fade(u); } break;
+                    case "die":
+                        if (u != null)
+                        {
+                            u.Alive = false; u.Sts.Clear(); RefreshSt(u);
+                            if (grouped) StartCoroutine(Fade(u)); else yield return Fade(u);
+                        }
+                        break;
                 }
+                // 群攻在同一帧反馈，致死时等 die 开始淡出。吸收是目标回血，出手者吸血不计入目标。
+                if (grouped && (e.t == "miss" || e.t == "heal" || e.t == "die" || e.t == "hit" && e.hp > 0)
+                    && daoTargets.Remove(u) && daoTargets.Count == 0) yield return new WaitForSeconds(0.4f);
             }
             if (away) { yield return Move(actor, actor.Home, 0.2f); }
             yield return new WaitForSeconds(0.1f);
+        }
+
+        // ---------------- 道家攻击 ----------------
+        const int CasterOrder = 3103;
+        const float SpiritDuration = 1.2f, DaoShakeDuration = 0.22f;
+        static readonly Dictionary<string, Sprite[]> dangmoSheets = new Dictionary<string, Sprite[]>();
+
+        // 图集从左上开始排帧，pivot 按 Unity 的左下角原点传入。
+        static Sprite[] DangmoFrames(string key, int cols, int rows, float width, Vector2 pivot)
+        {
+            if (dangmoSheets.TryGetValue(key, out var frames)) return frames;
+            var tex = Art.Has(key) ? Art.Tex(key) : null;
+            if (tex == null || tex.width % cols != 0 || tex.height % rows != 0) return null;
+            int w = tex.width / cols, h = tex.height / rows;
+            frames = new Sprite[cols * rows];
+            for (int i = 0; i < frames.Length; i++)
+                frames[i] = Sprite.Create(tex, new Rect(i % cols * w, (rows - 1 - i / cols) * h, w, h),
+                    pivot, w * Art.PX / width, 0, SpriteMeshType.FullRect);
+            return dangmoSheets[key] = frames;
+        }
+
+        IEnumerator DangmoCast(BU caster)
+        {
+            string key = "bc_" + caster.V.sprite.Substring(2);
+            var size = Art.Size(key);
+            var pose = size != null ? DangmoFrames(key, 4, 1, size[0], new Vector2(0.5f, 0f)) : null;
+            bool enemy = caster.V.side == "enemy";
+            var spirit = DangmoFrames(enemy ? "fx_dangmo_front" : "fx_dangmo_spirit", 6, 6, 480f, new Vector2(225f / 480f, 0f));
+            Vector2 foot = caster.Pos + caster.Off, anchor = foot;
+            // 敌方前排离掌心很近，收后魔影，让蓄力与命中分开。
+            bool near = false;
+            if (!enemy) foreach (var u in units.Values)
+                if (u.Alive && u.V.side == "enemy" && u.V.row == "pet") { near = true; break; }
+            float scale = near ? 0.84f : 1f;
+            float left = (enemy ? 255f : 225f) * scale;
+            anchor.x = Mathf.Clamp(foot.x + (near ? 20f : 0f), left, 720f - 480f * scale + left);
+            caster.SpiritUntil = Time.time + SpiritDuration;
+            caster.Body.sortingOrder = CasterOrder;
+            if (spirit != null) StartCoroutine(DangmoEffect(spirit, anchor, SpiritDuration, scale, flip: enemy));
+            if (pose != null) StartCoroutine(DangmoPose(caster, pose));
+            if (backdrop != null) StartCoroutine(DangmoLighting());
+            // 拨弦与推掌对齐，掌前释放后直接播放命中事件。
+            yield return new WaitForSeconds(0.7f);
+        }
+
+        IEnumerator DangmoLighting()
+        {
+            var tint = new Color(0.53f, 0.45f, 0.69f);
+            for (float t = 0f; t < 0.88f; t += Time.deltaTime)
+            {
+                float k = Mathf.Min(t / 0.23f, (0.88f - t) / 0.18f);
+                backdrop.color = Color.Lerp(Color.white, tint, Mathf.SmoothStep(0f, 1f, k));
+                yield return null;
+            }
+            backdrop.color = Color.white;
+        }
+
+        IEnumerator DangmoPose(BU caster, Sprite[] pose)
+        {
+            var body = caster.Body;
+            var idle = body.sprite;
+            for (float t = 0f; t < 1.04f; t += Time.deltaTime)
+            {
+                body.sprite = pose[t < 0.18f ? 0 : t < 0.56f ? 1 : t < 0.82f ? 2 : 3];
+                yield return null;
+            }
+            body.sprite = idle;
+        }
+
+        bool PlayDangmoImpact(BU target, BU caster, bool critical, float groupScale)
+        {
+            var frames = DangmoFrames("fx_dangmo_hit", 5, 4, 376f, new Vector2(0.5f, 0.5f));
+            if (frames == null) return false;
+            var center = target.Pos + target.Off - Vector2.up * (target.H * 0.5f);
+            float scale = (groupScale > 0f ? groupScale : 1f) * (critical ? 1.12f : 1f);
+            Vector2 dir = target.Pos - caster.Pos;
+            // 图中主裂纹为 0.99 弧度，舞台坐标的 Y 轴与 Unity 相反。
+            float angle = (0.99f - Mathf.Atan2(dir.y, dir.x)) * Mathf.Rad2Deg;
+            StartCoroutine(DangmoEffect(frames, center, 0.6f, scale, impactAngle: angle));
+            return true;
+        }
+
+        IEnumerator DangmoRecoil(BU target, BU caster, bool critical)
+        {
+            // 同一帧的群攻只取最大冲击，不重置镜头计时，也不暂停整个游戏。
+            if (Settings.Shake)
+            {
+                if (daoShakeT <= 0f) daoShakeT = DaoShakeDuration;
+                daoShakePower = Mathf.Max(daoShakePower, critical ? 0.12f : 0.08f);
+            }
+            float hold = critical ? 0.09f : 0.065f;
+            target.HoldUntil = Time.time + hold;
+            StartCoroutine(Flash(target, new Color(0.9f, 0.48f, 1f)));
+            var dir = (target.Pos - caster.Pos).normalized;
+            float tilt = (dir.x > 0f ? -1f : 1f) * (critical ? 14f : 9f);
+            float distance = critical ? 40f : 28f;
+            // 受击先定住，再急退、轻微越过原位并回稳。倒地淡出单独控制透明度。
+            for (float t = -hold; t < 0.26f; t += Time.deltaTime)
+            {
+                float k = t < 0.075f ? 1f - Mathf.Pow(1f - Mathf.Max(0f, t) / 0.075f, 3f)
+                    : t < 0.2f ? Mathf.SmoothStep(1f, -0.09f, (t - 0.075f) / 0.125f)
+                    : Mathf.SmoothStep(-0.09f, 0f, (t - 0.2f) / 0.06f);
+                target.Off = dir * (distance * k);
+                float lean = t < 0.075f ? 0.3f + 0.7f * k : k;
+                target.BodyT.localRotation = Quaternion.Euler(0f, 0f, tilt * lean);
+                yield return null;
+            }
+            target.Off = Vector2.zero;
+            target.BodyT.localRotation = Quaternion.identity;
+        }
+
+        IEnumerator DangmoEffect(Sprite[] frames, Vector2 from, float duration, float scale, bool flip = false, float? impactAngle = null)
+        {
+            var effect = new GameObject("dangmo");
+            effect.transform.SetParent(root, false);
+            var sr = effect.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = impactAngle.HasValue ? 30001 : -2; sr.flipX = flip;
+            if (impactAngle.HasValue) effect.transform.localRotation = Quaternion.Euler(0f, 0f, impactAngle.Value);
+            effect.transform.localScale = Vector3.one * scale;
+            effect.transform.localPosition = ToLocal(from);
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                int frame = Mathf.Min(frames.Length - 1, (int)(t / duration * frames.Length));
+                if (impactAngle.HasValue && frame >= 2) sr.sortingOrder = -1;   // 爆光后让出后仰轮廓
+                sr.sprite = frames[frame];
+                yield return null;
+            }
+            Destroy(effect);
         }
 
         // ---------------- 神兽逐帧动画 ----------------
@@ -1100,7 +1316,7 @@ namespace GuiQin.Battle
             if (ward != null) Destroy(ward.gameObject);
         }
 
-        void Float(BU u, string text, string kind)
+        void Float(BU u, string text, string kind, float lift = 0f)
         {
             var t = Ui.Label("fl", labels.transform, text, kind == "crit" ? 36 : kind == "big" ? 32 : 28, Color.white, TextAnchor.MiddleCenter);
             t.horizontalOverflow = HorizontalWrapMode.Overflow; t.rectTransform.sizeDelta = new Vector2(260, 50);
@@ -1114,7 +1330,7 @@ namespace GuiQin.Battle
                 default: t.color = new Color(1f, 0.93f, 0.9f); break;
             }
             Shadow(t);
-            floats.Add(new Fl { T = t, World = root.position + ToLocal(u.Home + u.Off + new Vector2(UnityEngine.Random.Range(-18f, 18f), -u.H - 10f)), Life = 1.0f });
+            floats.Add(new Fl { T = t, World = root.position + ToLocal(u.Home + u.Off + new Vector2(UnityEngine.Random.Range(-18f, 18f), -u.H - 10f - lift)), Life = 1.0f });
         }
 
         // ---------------- 每帧 ----------------
@@ -1126,7 +1342,16 @@ namespace GuiQin.Battle
             float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
             cam.orthographicSize = Mathf.Max(6.4f, 3.6f / aspect);
             Vector3 sh = Vector3.zero;
-            if (shakeT > 0f) { shakeT -= dt; sh = new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * shakePower; }
+            if (daoShakeT > 0f)
+            {
+                float k = daoShakeT / DaoShakeDuration;
+                float power = daoShakePower * k * k;
+                sh = new Vector3(Mathf.Cos(4f * Mathf.PI * k), 0.55f * Mathf.Cos(6f * Mathf.PI * k), 0f) * power;
+                cam.orthographicSize *= 1f - power / 3.6f;    // 留出抖动余量，避免画面露边
+                daoShakeT -= dt;
+                if (daoShakeT <= 0f) daoShakePower = 0f;
+            }
+            else if (shakeT > 0f) { shakeT -= dt; sh = new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * shakePower; }
             cam.transform.position = Origin + new Vector3(3.6f, -6.4f, -10f) + sh;
             if (bannerT > 0f) { bannerT -= dt; if (bannerT <= 0f) bannerText.text = ""; }
 
@@ -1134,7 +1359,7 @@ namespace GuiQin.Battle
             foreach (var u in units.Values)
             {
                 Vector2 p = u.Pos + u.Off; u.Go.transform.localPosition = ToLocal(p);
-                int order = Mathf.RoundToInt(p.y) + (u.Pos != u.Home ? 1500 : 0);
+                int order = Time.time < u.SpiritUntil ? CasterOrder : Mathf.RoundToInt(p.y) + (u.Pos != u.Home ? 1500 : 0);
                 u.Body.sortingOrder = order; u.Shadow.sortingOrder = order - 1;
                 if (u.Ward != null)
                 {
@@ -1143,9 +1368,12 @@ namespace GuiQin.Battle
                     u.Ward.transform.localScale = new Vector3(u.H * 0.93f / Art.PX, u.H * 1.05f / Art.PX, 1f);
                     u.Ward.color = new Color(0.94f, 0.24f, 0.32f, 0.46f + Mathf.Sin(Time.time * 3f) * 0.09f);
                 }
-                if (u.Pa != null && !u.Pa.Playing) u.Body.sprite = u.Pa.IdleSprite(dt);
-                float bob = u.Alive ? Mathf.Sin(Time.time * 2.2f + u.Phase) * 0.012f : 0f;
-                var ls = u.BodyT.localScale; u.BodyT.localScale = new Vector3(ls.x, Mathf.Sign(ls.y) * Mathf.Abs(ls.x) * (1f + bob), 1f);
+                if (Time.time >= u.HoldUntil)
+                {
+                    if (u.Pa != null && !u.Pa.Playing) u.Body.sprite = u.Pa.IdleSprite(dt);
+                    float bob = u.Alive ? Mathf.Sin(Time.time * 2.2f + u.Phase) * 0.012f : 0f;
+                    var ls = u.BodyT.localScale; u.BodyT.localScale = new Vector3(ls.x, Mathf.Sign(ls.y) * Mathf.Abs(ls.x) * (1f + bob), 1f);
+                }
                 if (u.Label.gameObject.activeSelf)
                 {
                     Vector3 sp = cam.WorldToScreenPoint(root.position + ToLocal(p + new Vector2(0, -u.H - 6f)));
