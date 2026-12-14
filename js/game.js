@@ -405,12 +405,12 @@ function openPet() {
             (x.cd ? ' · 冷却 ' + x.cd + ' 回合' : '') + '</small></h6><p>' + x.des + '</p></div></div>';
       }).join('') +
         dex.pasList.map(a => '<div class="pskill"><div class="pico bond">' + a[0][0] + '</div><div><h6>' + a[0] + '<small>被动</small></h6><p>' + a[1] + '</p></div></div>').join('') +
-        '</div><p class="hint">技能描述取自原作；演示版数值已按本作难度折算。宠物在战斗中自动出手。进阶形态「' + dex.adv + '」暂未开放。</p>';
+        '</div><p class="hint">技能描述取自原作；演示版数值已按本作难度折算。开启自动后优先使用可用技能。进阶形态「' + dex.adv + '」暂未开放。</p>';
     } else
     h += '<div class="pskills">' +
-      '<div class="pskill"><div class="pico fire">火</div><div><h6>' + D.skills.foxfire.name + '<small>主动 · 35% 触发</small></h6><p>' + D.skills.foxfire.desc + '</p></div></div>' +
+      '<div class="pskill"><div class="pico fire">火</div><div><h6>' + D.skills.foxfire.name + '<small>主动 · 自动时优先施放</small></h6><p>' + D.skills.foxfire.desc + '</p></div></div>' +
       (dex.pasList || []).map(a => '<div class="pskill"><div class="pico bond">' + a[0][0] + '</div><div><h6>' + a[0] + '<small>天生 · 被动</small></h6><p>' + a[1] + '</p></div></div>').join('') +
-      '</div><p class="hint">宠物在战斗中自动出手，不需要手动指挥。</p>';
+      '</div><p class="hint">开启自动后优先使用技能，无可用技能时普攻。</p>';
   } else {
     const ids = Object.keys(D.petDex), own = ownPet, sel = D.petDex[petSel] || D.petDex.fox, sq = D.petQuality[sel.q];
     h += '<div class="petgrid">' + ids.map(id => { const x = D.petDex[id], c = D.petQuality[x.q].color;
@@ -1244,11 +1244,11 @@ function hopTo(target) {
   }
   return null;
 }
-// 当前任务在这张地图上该去找谁：目标不在本图时，指向通往那张图的传送点
+// 这里只查本图标记。跨图找人由「前往目标」直接传送，采集和战斗仍指向传送点。
 function questTarget() {
   const q = currentQuest(); if (!q || !M) return null;
   if (q.type === 'sect') return M.npcs.dao_menzhu || M.npcs.taixu_mo || null;
-  if (q.type === 'talk') return M.npcs[q.npc] || hopTo(mapOfNpc(q.npc));
+  if (q.type === 'talk') return M.npcs[q.npc] || null;
   return M.list.find(a => a.sb === S.step) || hopTo(q.map);
 }
 // 剧情首领 / 采集点：只在对应任务进行到那一拍时出现在地图上
@@ -1275,20 +1275,78 @@ function showQuest() {
   $('qTitle').textContent = q ? q.title : '江湖路远'; $('qGoal').textContent = q ? q.goal + (q.type === 'kill' ? '（' + Math.min(S.cnt || 0, q.n) + '/' + q.n + '）' : '') : '已接入的剧情已完成，去各处历练升级吧';
   $('qSide').textContent = q ? q.chapter : '待续';
 }
-function questGo() {
-  wander = false; autoBtn.classList.remove('on');
-  let t = questTarget();
+function openQuestDetails() {
+  if (!$('modal').hidden || !$('dialog').hidden || B.active) return;
   const q = currentQuest();
-  if (!t && q?.type === 'sect') {
+  openModal(q?.title || '任务详情', '', () => $('qCurrent').focus({ preventScroll: true }));
+  const add = (parent, tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    parent.appendChild(el);
+    return el;
+  };
+  const body = $('mBody');
+  if (q?.chapter) add(body, 'div', 'questChapter', q.chapter);
+  const content = add(body, 'div', 'questContent');
+  const summary = q ? q.summary : '当前没有可追踪的主线任务。';
+  if (summary) add(content, 'div', 'questSummary', summary);
+  if (q) {
+    const fields = add(content, 'dl', 'questFields');
+    const field = (label, value, cls) => {
+      if (!value) return;
+      add(fields, 'dt', '', label);
+      add(fields, 'dd', cls, value);
+    };
+    field('当前目标', q.goal, 'questGoal');
+    if (q.type === 'kill') field('任务进度', Math.min(S.cnt || 0, q.n) + ' / ' + q.n);
+    field('任务地点', D.maps[q.map]?.name, 'questPlace');
+
+    // 每一步都可预览本任务末步的奖励。入门节点没有 qid，不沿用后续剧情的奖励。
+    const reward = q.qid && D.quests.find(b => b.qid === q.qid && b.last)?.reward;
+    const entries = [];
+    if (reward?.exp > 0) entries.push(['exp', '经验 +' + reward.exp]);
+    if (reward?.coin > 0) entries.push(['coins', '银两 +' + reward.coin]);
+    for (const [id, n] of Object.entries(reward?.items || {})) {
+      const it = D.items[id];
+      if (n > 0) entries.push([it?.icon || id, (it?.name || id) + ' ×' + n]);
+    }
+    if (entries.length) {
+      add(content, 'div', 'questRewardTitle', '完成奖励');
+      const grid = add(content, 'div', 'questRewards');
+      for (const [icon, label] of entries) {
+        const cell = add(grid, 'div'), img = add(cell, 'img');
+        img.alt = ''; img.src = IMG('quest_' + icon) || IMG('item_' + icon) || IMG('icon_quest');
+        add(cell, 'span', '', label);
+      }
+    }
+  }
+  const actions = add(body, 'div', 'questActions');
+  add(actions, 'button', '', '返回').dataset.act = 'close';
+  if (q) add(actions, 'button', '', '前往目标').dataset.act = 'questGo';
+  $('mClose').focus({ preventScroll: true });
+}
+function questGo(sectMap) {
+  const q = currentQuest(); if (!q || B.active || !M) return;
+  wander = false; autoBtn.classList.remove('on');
+  const dest = q.type === 'talk' ? q.map || mapOfNpc(q.npc) : q.type === 'sect' ? sectMap : null;
+  if (dest && dest !== M.id) {
+    stop(); worldTravel(dest);
+    if (M.id !== dest) { toast('现在不能传送到任务地点'); return; }
+  }
+  let t = questTarget();
+  if (!t && q.type === 'sect' && !sectMap) {
     openModal(q.title, '<p class="center">' + q.summary + '</p><p class="center"><button type="button" class="tbtn red" data-act="sectTravel:taixuforest">去太虚之林·道家</button>　<button type="button" class="tbtn" data-act="sectTravel:taixupeak">去太虚之峰·墨家</button></p>');
     return;
   }
+  if (!t && (q.type === 'talk' || q.type === 'sect')) { stop(); toast('找不到任务人物'); return; }
   if (!t) t = M.list.find(a => a.kind === 'portal');
   if (t) { goTalk(t); toast('自动寻路：' + t.name); }
 }
-ACTS.sectTravel = id => { if (currentQuest()?.type === 'sect') { closeModal(); worldTravel(id); } };
-$('qBody').addEventListener('click', e => { e.stopPropagation(); questGo(); });
-$('qBody').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); questGo(); } });
+ACTS.sectTravel = id => { if (currentQuest()?.type === 'sect') { closeModal(); questGo(id); } };
+ACTS.questGo = () => { closeModal(); questGo(); };
+$('qCurrent').addEventListener('click', e => { e.stopPropagation(); openQuestDetails(); });
+$('qCurrent').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openQuestDetails(); } });
 $('qToggle').addEventListener('click', e => {
   e.stopPropagation();
   const collapsed = $('qBody').hidden = !$('qBody').hidden;
@@ -1834,7 +1892,7 @@ function petIdle(u) {
   loop();
 }
 // 播一段帧序列；到释放帧时调用 onRel；整段播完（回到待机）后 resolve
-function petPlay(u, name, onRel, windupScale = 1) {
+function petPlay(u, name, onRel, windupScale = 1, speed = 1) {
   const p = u.pa; if (!p || !p.m.seq[name]) { onRel && onRel(); return Promise.resolve(); }
   const g = ++p.gen, s = p.m.seq[name], rel = p.m.rel[name]; clearTimeout(p.tm);
   return new Promise(res => {
@@ -1842,7 +1900,7 @@ function petPlay(u, name, onRel, windupScale = 1) {
     const run = () => {
       if (p.gen !== g || !u.el.isConnected) { onRel && i <= rel && onRel(); return res(); }
       if (i >= s.length) { p.i = 0; petIdle(u); return res(); }
-      const [f, ms] = s[i]; petShow(u, f); if (i === rel && onRel) onRel(); p.tm = setTimeout(run, ms * (i < rel ? windupScale : 1)); i++;
+      const [f, ms] = s[i]; petShow(u, f); if (i === rel && onRel) onRel(); p.tm = setTimeout(run, ms * (i < rel ? windupScale : 1) / speed); i++;
     };
     run();
   });
@@ -2087,15 +2145,16 @@ function refreshPetWard(u) {
 }
 
 // 只在伤害确认后调用。各招按来势播放冲击、碎光或余烬。
-function petHitFx(caster, target, skill, critical) {
-  const cue = PET_CUES[skill];
+function petHitFx(caster, target, skill, critical, targetCount) {
+  const foxfire = skill === 'foxfire', cue = foxfire ? FOXFIRE : PET_CUES[skill];
   if (!cue || !caster.pa) return false;
+  if (foxfire) groundFoxfire(target, targetCount, critical);
   const stage = skill === 'ss_dy' ? 'fireball' : skill === 'ss_sl_bw' ? 'wave' : cue.stage;
   const radial = stage === 'wave' || stage === 'orbit', embers = stage === 'fireball', shards = stage === 'swords' || stage === 'spear';
   const count = radial ? 8 : embers ? 7 : shards ? 6 : 4;
   const x = target.pos.x, y = target.pos.y - target.h * .48;
   const bearing = Math.atan2(y - (caster.pos.y - caster.h * .55), x - caster.pos.x);
-  const radius = Math.max(48, Math.min(105, target.h * (critical ? .73 : .57)));
+  const radius = Math.max(48, Math.min(105, target.h * (critical ? .73 : .57))) * (foxfire && targetCount > 1 ? .8 : 1);
   const glow = critical || embers ? '#ffd17a' : '#fff';
   const layers = Array.from({length:count + 1}, (_, i) => {
     const el = document.createElement('div');
@@ -2114,7 +2173,7 @@ function petHitFx(caster, target, skill, critical) {
   const step = now => {
     if (!layers[0].isConnected) return;
     if (start == null) start = now;
-    const p = (now - start) / 340;
+    const p = (now - start) / 340 * (foxfire ? CFG.speed : 1);
     if (p >= 1) { layers.forEach(el => el.remove()); return; }
     const ease = 1 - (1 - p) ** 2, collapse = stage === 'orbit' ? 1 - ease : ease;
     layers.forEach((el, i) => {
@@ -2139,8 +2198,7 @@ function petHitFx(caster, target, skill, critical) {
 }
 
 // 神兽弹道按背视场景的施法者和目标连线飞行。
-function petFx(u, skill, t, targetIndex = 0) {
-  if (skill === 'foxfire') return groundFoxfire(t, targetIndex);
+function petFx(u, skill, t) {
   if (u === t) return 0;
   const cue = PET_CUES[skill], m = u.pa && u.pa.m.pfx, key = cue?.frames || skill;
   if (cue?.stage === 'spear') {
@@ -2268,28 +2326,66 @@ function soulStrike(caster, targets) {
   });
   return SOUL_HIT.delay + SOUL_HIT.peak * SOUL_HIT.frame + (targets.length - 1) * SOUL_HIT.stagger;
 }
-const GROUND_FOXFIRE_SEQUENCE = [0, 1, 2, 3, 2, 3, 2, 3, 2, 3, 4, 5];
-function groundFoxfire(t, targetIndex) {
+// 灵狐焚天：聚火和释放只围绕天狐，受击火柱由命中判定单独触发。
+const FOXFIRE = { windup: 480, color: '#ff872e', stage: 'fireball' };
+function foxfireCast(u, released) {
+  const h = u.h, side = u.side === 'ally' ? -1 : 1, root = document.createElement('div');
+  root.className = 'pfx fox-cast';
+  root.style.cssText = `left:${u.pos.x}px;top:${u.pos.y}px;z-index:1501;filter:none`;
+  $('units').appendChild(root);
+  const layer = style => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:absolute;left:0;top:0;' + style;
+    root.appendChild(el);
+    return el;
+  };
+  const ring = layer(`width:${h * 1.6}px;height:${h * .45}px;border-radius:50%;border:2px solid #ffda75;box-shadow:0 0 9px #ff7c17,inset 0 0 12px #ff872e`);
+  const flames = [-1, 0, 1].map(() => layer(`width:${h * .48}px;height:${h * .54}px;background:url(${IMG('fx_foxfire_ground')}) no-repeat;background-size:600% 100%;filter:drop-shadow(0 0 4px #ff8029)`));
+  const flash = layer(`width:${h}px;height:${h}px;border-radius:50%;background:radial-gradient(ellipse,#fffdec 0%,#ffcc58 16%,#ff7c1899 37%,transparent 68%)`);
+  const start = performance.now(), speed = CFG.speed;
+  let releaseAt;
+  const step = now => {
+    if (releaseAt == null && released()) releaseAt = now;
+    const after = releaseAt == null ? 0 : (now - releaseAt) * speed;
+    if (!root.isConnected || !u.el.isConnected || after >= 180 || (now - start) * speed > 1200) { root.remove(); return; }
+    const p = Math.min(1, Math.max(0, (now - start) * speed / FOXFIRE.windup)), fade = 1 - after / 180;
+    const glow = Math.sin(p * Math.PI), x = side * h * .21, y = -h * .54;
+    ring.style.transform = `translate(-50%,-60%) scale(${1 - .53 * p})`;
+    ring.style.opacity = (.25 + .65 * glow) * fade;
+    flames.forEach((el, i) => {
+      const dx = (i - 1) * h * (.61 + .11 * glow) * (1 - p) + x * p;
+      const dy = y * p - h * glow * (i === 1 ? .52 : .2);
+      el.style.transform = `translate(-50%,-70%) translate(${dx}px,${dy}px) scale(${.5 + .5 * glow})`;
+      el.style.backgroundPosition = (2 + (Math.floor(p * 7) + i) % 2) * 20 + '% 0';
+      el.style.opacity = reduce ? 0 : (.45 + .55 * glow) * fade;
+    });
+    flash.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) scale(${.2 + p * .4 + (1 - fade) * .6})`;
+    flash.style.opacity = releaseAt == null ? p ** 3 * .55 : fade;
+    requestAnimationFrame(step);
+  };
+  step(start);
+}
+const GROUND_FOXFIRE_SEQUENCE = [1, 2, 3, 2, 3, 2, 3, 4, 5];
+function groundFoxfire(t, targetCount, critical) {
   const image = AS.img.fx_foxfire_ground;
-  if (!image) return 0;
-  const size = Math.max(96, Math.min(150, t.h * 1.15)) * (1 - targetIndex % 3 * 0.06);
+  if (!image) return;
+  const size = Math.max(96, Math.min(150, t.h * 1.15)) * (targetCount > 1 ? .84 : 1) * (critical ? 1.1 : 1);
   const e = document.createElement('div');
-  e.className = 'pfx';
+  e.className = 'pfx fox-impact';
   const height = size * 1.25;
   e.style.cssText = 'left:' + (t.pos.x - size / 2) + 'px;top:' + (t.pos.y + 4 - height)
     + 'px;width:' + size + 'px;height:' + height + 'px;background-image:url(' + image
-    + ');background-size:600% 100%;background-position:0 0;z-index:1999'
-    + (targetIndex % 2 ? ';transform:scaleX(-1)' : '');
+    + ');background-size:600% 100%;filter:none;z-index:1999';
   $('units').appendChild(e);
-  let step = 0;
-  const playFrame = () => {
-    if (step >= GROUND_FOXFIRE_SEQUENCE.length || !e.isConnected) { e.remove(); return; }
-    const frame = GROUND_FOXFIRE_SEQUENCE[step++];
-    e.style.backgroundPosition = (frame * 20) + '% 0';
-    setTimeout(playFrame, frame === 2 || frame === 3 ? 92 + targetIndex % 3 * 8 : 75);
+  const start = performance.now(), speed = CFG.speed;
+  const playFrame = now => {
+    const i = Math.floor(Math.max(0, now - start) * speed / 90);
+    if (i >= GROUND_FOXFIRE_SEQUENCE.length || !e.isConnected) { e.remove(); return; }
+    if (i >= 2) { e.style.zIndex = 1; e.style.opacity = .82; }  // 亮两帧后退到身后，露出受击动作。
+    e.style.backgroundPosition = (GROUND_FOXFIRE_SEQUENCE[i] * 20) + '% 0';
+    requestAnimationFrame(playFrame);
   };
-  playFrame();
-  return 180;
+  playFrame(start);
 }
 function petSeqFor(u, skill) { if (!u.pa) return null; const t = D.petSeq && D.petSeq[u.sprite], s = t && t[skill], sq = u.pa.m.seq; return s && sq[s] ? s : sq.atk && (skill === 'attack' || D.skills[skill] && D.skills[skill].ss) ? 'atk' : null; }
 function drawUnit(u) {
@@ -2475,6 +2571,7 @@ function beginBattle(mode, title, teams, names) {
   }));
   // 在选择指令时提前解码本场用到的图集，首招也能看清起势和命中首帧。
   const sheets = new Set();
+  if (B.units.some(u => u.sprite === 'b_ss_bs20')) sheets.add('fx_foxfire_ground');
   for (const u of B.units) if (daoCaster(u)) {
     sheets.add(u.side === 'enemy' ? 'fx_dangmo_front' : 'fx_dangmo_spirit');
     sheets.add('fx_dangmo_hit');
@@ -2652,7 +2749,9 @@ function onPick(v) {
 function autoAct() {
   const p = B.player, free = B.mode === 'arena', cls = curCls();
   if (!p.alive) return { type: 'none' };
-  const ok = id => D.skills[id] && (free || skillUsable(id)) && p.mp >= D.skills[id].mp;
+  // 人物先选招，出手前 statusStart 还会把冷却减一。
+  const skills = playerSkills();
+  const ok = id => skills.includes(id) && D.skills[id] && (free || skillUsable(id)) && p.mp >= (D.skills[id].mp || 0) && (p.cd[id] || 0) <= 1;
   const foes = living('enemy'), mates = B.units.filter(x => x.side === 'ally');
   if (cls.auto) {
     if (p.hp < p.maxHp * 0.3 && !free && S.items.hp_potion) return { type: 'item', item: 'hp_potion' };
@@ -2667,16 +2766,16 @@ function autoAct() {
       if (sk.target === 'one') return { type: 'skill', skill: id, target: (c === 'marked' && foes.find(f => f.st.mark)) || (c === 'bleeding' && foes.find(f => f.st.bleed)) || (c === 'noVuln' && foes.find(f => !f.st.vuln)) || weakestOf('enemy') };
       return { type: 'skill', skill: id };
     }
-    return { type: 'skill', skill: 'attack', target: weakestOf('enemy') };
+  } else {
+    if (p.hp < p.maxHp * 0.35) {
+      if (ok('ningshen')) return { type: 'skill', skill: 'ningshen' };
+      if (!free && S.items.hp_potion) return { type: 'item', item: 'hp_potion' };
+    }
+    if (foes.length >= 3 && ok('zongheng')) return { type: 'skill', skill: 'zongheng' };
   }
-  const has = id => (free || skillUsable(id)) && p.mp >= D.skills[id].mp;
-  if (p.hp < p.maxHp * 0.35) {
-    if (has('ningshen')) return { type: 'skill', skill: 'ningshen' };
-    if (!free && S.items.hp_potion) return { type: 'item', item: 'hp_potion' };
-  }
-  if (living('enemy').length >= 3 && has('zongheng')) return { type: 'skill', skill: 'zongheng' };
-  if (p.mp >= D.skills.pokong.mp + 80) return { type: 'skill', skill: 'pokong', target: weakestOf('enemy') };
-  return { type: 'skill', skill: 'attack', target: weakestOf('enemy') };
+  // 未命中职业条件时按技能表选择攻击技，保留治疗、增益和自损的触发条件。
+  const attack = skills.find(id => ok(id) && D.skills[id].power > 0 && !D.skills[id].selfCost);
+  return { type: 'skill', skill: attack || 'attack', target: weakestOf('enemy') };
 }
 // 其余单位的自动出手，按 ai 类型决定（见 data.js 里各角色的 ai 字段）
 function unitAct(u) {
@@ -2691,8 +2790,15 @@ function unitAct(u) {
     case 'striker': return { type: 'skill', skill: 'snipe', target: low };
     case 'tank':    return { type: 'skill', skill: 'smash', target: pickFoe() };
     case 'boss':    return B.round % 3 === 0 ? { type: 'skill', skill: 'sweep' } : { type: 'skill', skill: 'attack', target: pickFoe() };
-    case 'ss': { const pick = (u.kit || []).find(a => { const k = D.skills[a[0]] || {}; return !u.cd[a[0]] && !(k.absorb && u.absorb > 0) && !(k.guard && u.guard > 0) && Math.random() < a[1]; }); return { type: 'skill', skill: pick ? pick[0] : 'ss_hit', target: pickFoe() }; }
-    case 'fox':     return { type: 'skill', skill: Math.random() < 0.35 ? 'foxfire' : 'bite', target: low };
+    case 'ss':
+    case 'fox': {
+      const [basic, ...skills] = petSkillIds(u);
+      const pick = skills.find(id => {
+        const k = D.skills[id];
+        return !u.cd[id] && u.mp >= (k.mp || 0) && !(k.absorb && u.absorb > 0) && !(k.guard && u.guard > 0);
+      });
+      return { type: 'skill', skill: pick || basic, target: u.ai === 'fox' ? low : pickFoe() };
+    }
     default:        return { type: 'skill', skill: u.row === 'pet' ? 'bite' : 'attack', target: pickFoe() };
   }
 }
@@ -2766,7 +2872,8 @@ async function perform(u, act) {
   const dangmo = daoCaster(u) && s.power > 0 && (s.target === 'one' || s.target === 'all') && IMG('fx_dangmo_hit') &&
     IMG(u.side === 'enemy' ? 'fx_dangmo_front' : 'fx_dangmo_spirit');
   // 闪避回位走 CSS 固定时长，加速时可能晚于上一招结束。
-  if (dangmo && u.dodgeDone) await u.dodgeDone;
+  const foxfire = act.skill === 'foxfire';
+  if ((dangmo || foxfire) && u.dodgeDone) await u.dodgeDone;
   bmsg(act.skill === 'attack' || act.skill === 'bite' ? '' : u.name + ' · ' + s.name);
   if (!dangmo) castFx(u, act.skill);
   if (s.teamBuff || s.rage) {                      // 墨家：战魂歌（全队增益）/ 狂龙吼（自身舍防换伤）
@@ -2845,15 +2952,16 @@ async function perform(u, act) {
   }
   let released = false, relA;
   const releasedA = new Promise(resolve => { relA = () => { released = true; resolve(); }; });
-  const cue = PET_CUES[act.skill];
+  const cue = foxfire ? FOXFIRE : PET_CUES[act.skill];
   if (pseq && act.skill === 'ss_ts') soulWindup(u, t0, () => released);
-  if (pseq && cue) petCharge(u, t0, cue, () => released);
-  const poseA = pseq ? petPlay(u, pseq, relA, act.skill === 'ss_ts' ? 1.65 : petWindupScale(u, pseq, cue)) : (music || (s.melee && hasBc(u))) ? castPose(u, relA, dangmo) : (relA(), null);
+  if (pseq && foxfire) foxfireCast(u, () => released);
+  else if (pseq && cue) petCharge(u, t0, cue, () => released);
+  const poseA = pseq ? petPlay(u, pseq, relA, act.skill === 'ss_ts' ? 1.65 : petWindupScale(u, pseq, cue), foxfire ? CFG.speed : 1) : (music || (s.melee && hasBc(u))) ? castPose(u, relA, dangmo) : (relA(), null);
   await releasedA;
   const reactions = dangmo ? [] : null;
   const groupScale = dangmo && targets.length > 1 ? Math.max(.4, Math.min(.64, .64 * Math.sqrt(3 / targets.length))) : 1;
-  if (dangmo) {
-    await sleep(140);              // 560ms 推掌，700ms 同时命中。
+  if (dangmo || foxfire) {
+    await sleep(foxfire ? 90 : 140);
     if (!u.el.isConnected) return;
   }
   if (!music) { if (s.fire || magic) SND.release(); else SND.slash(); }
@@ -2861,13 +2969,13 @@ async function perform(u, act) {
   for (let strike = 0; strike < (s.strikes || 1); strike++) {
     if (strike > 0) targets = targets.filter(t => t.alive);
     if (!targets.length) break;
-    if (pseq) {
+    if (pseq && !foxfire) {
       const fxTargets = s.maxTargets > 1 ? targets : [t0];
       const dly = act.skill === 'ss_ts' ? soulStrike(u, targets)
-        : Math.max(...fxTargets.map((t, i) => petFx(u, act.skill, t, i) || 0));
+        : Math.max(...fxTargets.map(t => petFx(u, act.skill, t) || 0));
       if (dly) await sleep(dly * (cue ? 1 : 0.85));
     }
-    const stagger = !dangmo && targets.length > 1;
+    const stagger = !dangmo && !foxfire && targets.length > 1;
     for (const t of targets) {
       if (Math.random() * 100 < (t.dodge || 0)) { floatText(t, '闪避', 'miss'); SND.dodge(); dodgeStep(t, u); if (stagger) await sleep(60); continue; }
       const crit = Math.random() * 100 < ((u.crit != null ? u.crit : 10) + (s.critUp || 0));
@@ -2902,7 +3010,7 @@ async function perform(u, act) {
       if (dangmo) {
         const angle = Math.atan2(t.pos.y - u.pos.y, t.pos.x - u.pos.x) - .99;  // 图中主裂纹为 0.99 弧度
         dangmoFx('hit', t.pos.x, t.pos.y - t.h * .5, groupScale * (crit ? 1.12 : 1), false, angle);
-      } else if (!petHitFx(u, t, act.skill, crit)) {
+      } else if (!petHitFx(u, t, act.skill, crit, targets.length)) {
         if (!skillHitFx(act.skill, t)) slashFx(t, !!s.fire);
         impactAt(t, crit);
       }

@@ -11,6 +11,8 @@ namespace GuiQin.Inventory
         public Dictionary<string, int> items = new Dictionary<string, int>();      // 背包里的物品（未穿戴）
         public Dictionary<string, string> equip = new Dictionary<string, string>();  // 部位 → 装备 id
         public Dictionary<string, GearState> gear = new Dictionary<string, GearState>();
+        public Dictionary<string, int> pouchHealth = new Dictionary<string, int>(); // 沿用旧档字段名，按商城药囊物品 ID 保存通用药量
+        public bool pouchAutoApplied;                                              // 已按通用药量规则执行过装备恢复
         public int manaReserve;                                                    // 回气丹转存的法力点数
         public int cap = 40;                                                        // 格子数（不同物品各占一格，同种叠加）
     }
@@ -39,6 +41,7 @@ namespace GuiQin.Inventory
         public const string Get = "bag.get";
         public const string Expand = "bag.expand";
         public const string Use = "bag.use";
+        public const string QuickMana = "bag.quickMana";
         public const string Equip = "bag.equip";
         public const string Unequip = "bag.unequip";
         public const string Sell = "bag.sell";

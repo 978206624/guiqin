@@ -6,18 +6,18 @@ using UnityEngine.UI;
 namespace GuiQin
 {
     // 通用确认弹窗：标题 + 一段文字（支持 <b> / <color>）+ 至多三个按钮。拜入门派、玄兵塔入口、确认删除之类都用它。
-    public class ModalUi
+    public partial class ModalUi
     {
         public struct Btn { public string Label; public bool Red; public Action OnClick; public Btn(string l, Action a, bool red = false) { Label = l; OnClick = a; Red = red; } }
 
-        readonly GameObject root; readonly Text title, body; readonly RectTransform row; readonly Image portrait;
+        readonly GameObject root; readonly Image box; readonly Text title, body; readonly RectTransform row; readonly Image portrait;
         public bool Visible { get { return root.activeSelf; } }
 
         public ModalUi(Transform parent)
         {
             var dim = Ui.Box("modal", parent, WebUi.Dim); root = dim.gameObject;
             Ui.Anchor(dim.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var box = WebUi.Panel("box", dim.transform);
+            box = WebUi.Panel("box", dim.transform);
             Ui.Anchor(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-310, -250), new Vector2(310, 250));
             title = Ui.Label("title", box.transform, "", 34, new Color(1f, 0.92f, 0.65f), TextAnchor.MiddleCenter);
             Ui.Anchor(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -70), new Vector2(0, -10));
@@ -47,6 +47,7 @@ namespace GuiQin
 
         void Show(string t, string text, Sprite art, Btn[] btns)
         {
+            ClearQuest();
             title.text = t; body.text = text;
             portrait.sprite = art;
             portrait.enabled = art != null;
@@ -64,6 +65,6 @@ namespace GuiQin
             root.SetActive(true);
         }
 
-        public void Close() { root.SetActive(false); }
+        public void Close() { root.SetActive(false); ClearQuest(); }
     }
 }

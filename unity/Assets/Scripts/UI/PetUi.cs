@@ -186,7 +186,7 @@ namespace GuiQin
                 T(items[i][1] + "  <size=14><color=#a99db4>" + items[i][2] + "</color></size>", 20, 222, y + 8, 430, 28, WebUi.Amber);
                 T(items[i][3], 14, 222, y + 38, 430, 74, WebUi.Text);
             }
-            T("宠物在战斗中自动出手，不需要手动指挥。", 14, 140, y0 + Mathf.Min(items.Count, 5) * 124 + 4, 518, 30, WebUi.Muted);
+            T("开启自动后优先使用技能，法力不足或无可用技能时普攻。", 14, 140, y0 + Mathf.Min(items.Count, 5) * 124 + 4, 518, 30, WebUi.Muted);
         }
 
         void DrawDex(RoleState role)

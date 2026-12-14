@@ -49,6 +49,10 @@ internal static class Program
         VerifyPetSurvivesOwner();
         Console.WriteLine("宠物续战：主角倒下后继续行动，宠物独力可获胜，全员倒下才判负。");
         VerifyPetManaAndPouch();
+        VerifyMallPouches();
+        VerifyQuickMana();
+        VerifyAutoPlayerSkills();
+        VerifyAutoPetSkills();
         VerifyFoxfireTargets();
         VerifySoulStrike();
         Console.WriteLine("宠物法力：旧档从零开始，药囊补蓝，施法扣蓝，换宠和下一场保留各自法力。");
@@ -181,6 +185,230 @@ internal static class Program
         if (BattleFactory.Create(role, stage, Seed).Engine.Pet.Mp != 31 ||
             PetService.CurrentMana(role, "fox") != 0)
             throw new InvalidOperationException("宠物法力未按个体分别保存。");
+    }
+
+    static void VerifyMallPouches()
+    {
+        const string small = "kk_100110060000", large = "kk_100110060001", potion = "hp_potion";
+        var buyer = new RoleState { cls = "novice_f", lv = 75, coin = 50000, yuanbao = 10000, silverNote = 5000, bag = InventoryService.NewBag() };
+        var shop = new InventoryService(buyer);
+        int baseHp = RoleStats.Compute(buyer.cls, buyer.lv, buyer.bag).maxHp;
+        foreach (var (id, hp, capacity) in new[] {
+            (small, 50, 10000), (large, 100, 150000), ("kk_100110060002", 200, 200000),
+            ("kk_100110060003", 400, 3000000), ("kk_mall_compat_4452e93cff542383", 500, 8000000) })
+        {
+            buyer.hp = -1;
+            PetService.SaveMana(buyer, "fox", PetService.MaxMana(buyer.lv));
+            var offer = GameData.MallOffers.First(x => x.item == id);
+            int balance = offer.Balance(buyer);
+            if (shop.BuyMall(offer.id, 2, out _) || !shop.BuyMall(offer.id, 1, out _) || shop.BuyMall(offer.id, 1, out _) ||
+                !shop.Equip(id) || buyer.bag.equip["pouch"] != id || GameData.MallOffers.Where(x => x.item == id).Any(x => shop.BuyMall(x.id, 1, out _)) ||
+                offer.Balance(buyer) != balance - offer.price || RoleStats.Compute(buyer.cls, buyer.lv, buyer.bag).maxHp != baseHp + hp ||
+                (int)GameData.Raw["items"][id]["pouchCapacity"] != capacity || buyer.bag.pouchHealth[id] != capacity)
+                throw new InvalidOperationException(offer.name + "的限购、穿戴属性或初始储量错误。");
+        }
+
+        // 已穿戴的旧档保留原药量和法力储备，只在首次进入时恢复一次。
+        var legacy = new RoleState { cls = "mo_dz", lv = 11, bag = Newtonsoft.Json.JsonConvert.DeserializeObject<BagState>(
+            "{\"equip\":{\"pouch\":\"kk_100110060001\"},\"pouchHealth\":{\"kk_100110060001\":1234},\"manaReserve\":17}") };
+        var oldInventory = new InventoryService(legacy);
+        if (!oldInventory.ApplyEquippedPouchOnLoad() || PetService.CurrentMana(legacy, "fox") != 104 ||
+            legacy.bag.manaReserve != 0 || legacy.bag.pouchHealth[large] != 1234 - (104 - 17))
+            throw new InvalidOperationException("旧档首次进入应先用原法力储备，再按差额扣药量。");
+        PetService.SaveMana(legacy, "fox", 84);
+        legacy = Newtonsoft.Json.JsonConvert.DeserializeObject<RoleState>(Newtonsoft.Json.JsonConvert.SerializeObject(legacy));
+        if (new InventoryService(legacy).ApplyEquippedPouchOnLoad() || PetService.CurrentMana(legacy, "fox") != 84 || legacy.bag.pouchHealth[large] != 1147)
+            throw new InvalidOperationException("旧档完成首次恢复后，重新登录不能再次扣药量。");
+
+        // 背包只有旧版大药囊，没有任何丹药和储量字段。
+        var role = new RoleState { cls = "mo_dz", lv = 11, map = "village",
+            bag = Newtonsoft.Json.JsonConvert.DeserializeObject<BagState>("{\"items\":{\"kk_100110060001\":1}}") };
+        var inventory = new InventoryService(role);
+        int Stored() => role.bag.pouchHealth[large];
+        BattleEnd Settle(string result, int hp, int mp, int pet, bool levelUp = false)
+        {
+            role.exp = levelUp ? Rewards.ExpNeed(role.lv) - 1 : 0;
+            var battle = BattleFactory.Create(role, GameData.Stages["boar"], Seed);
+            battle.Engine.Player.Hp = battle.Engine.Player.MaxHp - hp;
+            battle.Engine.Player.Mp = battle.Engine.Player.MaxMp - mp;
+            battle.Engine.Pet.Mp = battle.Engine.Pet.MaxMp - pet;
+            battle.Engine.Over = result;
+            return BattleSettlement.Settle(role, battle);
+        }
+        if (inventory.ApplyEquippedPouchOnLoad() || !inventory.Equip(large) || PetService.CurrentMana(role, "fox") != 104 ||
+            Stored() != 149896 || role.bag.manaReserve != 0 || inventory.ApplyEquippedPouchOnLoad())
+            throw new InvalidOperationException("11 级角色无丹药时装备大药囊，应立即给天狐恢复 104 点法力。");
+        var stats = RoleStats.Compute(role.cls, role.lv, role.bag);
+        Settle("flee", 300, 10, 20); Settle("lose", 300, 10, 20); Settle("win", 0, 0, 0);
+        if (Stored() != 149896) throw new InvalidOperationException("逃跑、战败或满血满蓝获胜不能扣药量。");
+        inventory.Give(potion, 2); inventory.Give("mp_potion", 1);
+        int count = inventory.ItemCount(potion);
+        if (inventory.StorePotion(potion) || inventory.StorePotion("mp_potion") || inventory.ItemCount(potion) != count || inventory.ItemCount("mp_potion") != 1)
+            throw new InvalidOperationException("药囊放不下一整份时不能扣药。");
+        var end = Settle("win", 321, 15, 20);
+        if (role.hp != stats.maxHp || role.mp != stats.maxMp || end.petMana != 104 || Stored() != 149896 - 321 - 15 - 20 ||
+            inventory.ItemCount(potion) != count + end.items.GetValueOrDefault(potion) || inventory.ItemCount("mp_potion") != 1)
+            throw new InvalidOperationException("胜利后应按人物和宠物的实际缺口扣通用药量，不得自动消耗丹药。");
+        role.bag.pouchHealth[large] = 5;
+        if (Settle("win", 3, 4, 6).petMana != 98 || role.hp != stats.maxHp || role.mp != stats.maxMp - 2 || Stored() != 0)
+            throw new InvalidOperationException("药量不足应先补气血，再补人物法力，最后补出战宠物法力。");
+        role.bag.pouchHealth[large] = 9;
+        if (Settle("win", 3, 4, 6).petMana != 100 || role.mp != stats.maxMp || Stored() != 0 ||
+            Settle("win", 3, 4, 6).petMana != 98 || role.hp != stats.maxHp - 3 || role.mp != stats.maxMp - 4 || Stored() != 0)
+            throw new InvalidOperationException("药量仅剩两点可补宠物时不得超支，耗尽后也不能免费恢复。");
+        count = inventory.ItemCount(potion);
+        if (!inventory.StorePotion(potion) || inventory.ItemCount(potion) != count - 1 || Stored() != 600 ||
+            !inventory.StorePotion("mp_potion") || inventory.ItemCount("mp_potion") != 0 || Stored() != 900 || role.bag.manaReserve != 0 ||
+            role.hp != stats.maxHp - 3 || role.mp != stats.maxMp - 4 || PetService.CurrentMana(role, "fox") != 98)
+            throw new InvalidOperationException("手动存入金创药和回气丹应只补充通用药量。");
+        inventory.Give(small, 1);
+        if (!inventory.Unequip("pouch") || inventory.StorePotion(potion) || Settle("win", 10, 15, 20).petMana != 84 || Stored() != 900 ||
+            !inventory.Equip(small) || role.bag.pouchHealth[small] != 10000 - 50 - 10 - 15 - 20 || PetService.CurrentMana(role, "fox") != 104)
+            throw new InvalidOperationException("卸下后不能自动恢复，换装时应消耗新药囊的独立药量。");
+        role.bag = Newtonsoft.Json.JsonConvert.DeserializeObject<BagState>(Newtonsoft.Json.JsonConvert.SerializeObject(role.bag));
+        if (!inventory.Equip(large) || role.hp != stats.maxHp || Stored() != 850)
+            throw new InvalidOperationException("读档换回大药囊应保留余量，仅补两款装备的气血上限差额。");
+        var upgraded = Settle("win", 400, 15, 0, true);
+        if (!upgraded.levelUp || role.hp != -1 || role.mp != -1 || upgraded.petMana != 108 || Stored() != 846)
+            throw new InvalidOperationException("人物升级已回满，只需消耗 4 点药量补足宠物新增的法力上限。");
+        inventory.Give("herb_pouch", 1); role.hp = 1;
+        if (!inventory.Equip("herb_pouch") || inventory.PouchHeal() != 150 || Stored() != 846)
+            throw new InvalidOperationException("草药袋应保留原有固定回血效果。");
+        Console.WriteLine("商城药囊：无丹药装备与战后恢复、旧档兼容、药量扣减及换装通过。");
+    }
+
+    static void VerifyQuickMana()
+    {
+        const string potion = "mp_potion";
+        var role = new RoleState { cls = "mo_dz", lv = 12, mp = 0, bag = InventoryService.NewBag() };
+        var inventory = new InventoryService(role);
+        role.bag.items.Remove(potion);
+        if (inventory.QuickMana() || role.mp != 0 || PetService.CurrentMana(role, "fox") != 0)
+            throw new InvalidOperationException("无药时不能快捷补蓝。");
+
+        inventory.Give(potion, 4);
+        role.bag.manaReserve = 18;
+        if (!inventory.QuickMana() || inventory.ItemCount(potion) != 3 || role.mp != 192 ||
+            PetService.CurrentMana(role, "fox") != 108 || role.bag.manaReserve != 18)
+            throw new InvalidOperationException("快捷补蓝应先补宠物、剩余补人物，不动药囊储备。");
+        var battle = BattleFactory.Create(role, GameData.Stages["boar"], Seed);
+        var events = battle.Engine.RunRound(new BattleCmd { type = "defend", petSkill = "foxfire", petTarget = 1 });
+        if (!events.Any(e => e.t == "act" && e.u == battle.Engine.Pet.Id && e.skill == "foxfire") || battle.Engine.Pet.Mp != 88)
+            throw new InvalidOperationException("快捷补蓝后应能释放灵狐焚天。");
+
+        int max = RoleStats.Compute(role.cls, role.lv, role.bag).maxMp;
+        role.mp = max - 5;
+        if (!inventory.QuickMana() || role.mp != max || inventory.ItemCount(potion) != 2 ||
+            inventory.QuickMana() || inventory.ItemCount(potion) != 2)
+            throw new InvalidOperationException("宠物已满时只补人物，双方满蓝时不扣药。");
+        role.mp = -1;
+        role.petOwn.Add("ss_1227"); role.petAct = "ss_1227";
+        PetService.SaveMana(role, "fox", 9);
+        if (!inventory.QuickMana() || PetService.CurrentMana(role, "ss_1227") != 108 ||
+            PetService.CurrentMana(role, "fox") != 9 || role.mp != -1 || inventory.ItemCount(potion) != 1)
+            throw new InvalidOperationException("人物满蓝时应只给当前出战宠物补蓝。");
+        Console.WriteLine("快捷回气丹：出战宠物优先、单次扣药、法力上限和施法验证通过。");
+    }
+
+    static void VerifyAutoPlayerSkills()
+    {
+        BattleEngine Create(string cls, int mana, params string[] learned)
+        {
+            var role = new RoleState { cls = cls, lv = 11, mp = mana, bag = InventoryService.NewBag() };
+            foreach (string id in learned) role.skl[id] = 1;
+            var stage = new StageDef { id = "auto-player", enemies = Enumerable.Repeat("boar", 3).ToList() };
+            var battle = BattleFactory.Create(role, stage, Seed).Engine;
+            foreach (var foe in battle.Units.Where(u => u.Side == "enemy")) foe.Hp = foe.MaxHp = 100000;
+            return battle;
+        }
+
+        void Check(BattleEngine battle, string expected, int remaining, BattleCmd manual = null)
+        {
+            var events = battle.RunRound(manual ?? new BattleCmd { type = "auto" });
+            var action = events.FirstOrDefault(e => e.u == battle.Player.Id && (e.t == "act" || e.t == "defend"));
+            if ((action?.skill ?? action?.t) != expected || battle.Player.Mp != remaining)
+                throw new InvalidOperationException($"人物第 {battle.Round} 回合应使用 {expected}，剩余法力 {remaining}。");
+        }
+
+        foreach (string cls in new[] { "mo_dz", "mo_dz_m" })
+        {
+            var battle = Create(cls, 120, "potian_zs", "menghu_zs");
+            Check(battle, "potian_zs", 75);
+            Check(battle, "menghu_zs", 45);
+            Check(battle, "potian_zs", 0);
+            Check(battle, "attack", 0);
+        }
+        Check(Create("mo_dz", 30), "menghu_zs", 0);
+        Check(Create("mo_dz", 29), "attack", 29);
+        Check(Create("mo_dz", 90, "menghu_zs"), "menghu_zs", 60);
+        var onlyRoar = Create("mo_dz", 90, "potian_zs");
+        foreach (var foe in onlyRoar.Units.Where(u => u.Side == "enemy")) foe.St["vuln"] = new BStatus { turns = 3 };
+        Check(onlyRoar, "potian_zs", 45);
+        Check(onlyRoar, "attack", 45);
+
+        var injured = Create("mo_ms", 120, "lianzhan", "kuanglong");
+        injured.Player.Hp = injured.Player.MaxHp / 3;
+        Check(injured, "attack", 120);
+        Check(Create("dao_ty", 200, "fanhun", "lingmai_ty"), "attack", 200);
+        Check(Create("novice_f", 60), "pokong", 0);
+        Check(Create("novice_m", 110), "zongheng", 0);
+        var novice = Create("novice_f", 110);
+        novice.Player.Hp = novice.Player.MaxHp / 4;
+        Check(novice, "ningshen", 30);
+        var manual = Create("mo_dz", 120);
+        Check(manual, "attack", 120, new BattleCmd { type = "skill", skill = "attack" });
+        Check(manual, "defend", 120, new BattleCmd { type = "defend" });
+        manual.Player.Alive = false;
+        Check(manual, null, 120);
+        Console.WriteLine("人物自动：门派选招、冷却换招、法力边界、新手技能和手动指令验证通过。");
+    }
+
+    static void VerifyAutoPetSkills()
+    {
+        BattleEngine Create(string id, int mana)
+        {
+            var role = new RoleState { cls = "novice_f", lv = 12, bag = InventoryService.NewBag(), petAct = id };
+            if (id != "fox") role.petOwn.Add(id);
+            PetService.SaveMana(role, id, mana);
+            var engine = BattleFactory.Create(role, GameData.Stages["boar"], Seed).Engine;
+            foreach (var foe in engine.Units.Where(u => u.Side == "enemy")) foe.Hp = foe.MaxHp = 100000;
+            return engine;
+        }
+
+        void Check(BattleEngine engine, string expected, int remaining, string manual = null)
+        {
+            var events = engine.RunRound(new BattleCmd { type = "auto", petSkill = manual });
+            var pet = engine.Pet;
+            var action = events.FirstOrDefault(e => e.u == pet.Id && (e.t == "act" || e.t == "defend"));
+            if ((action?.skill ?? action?.t) != expected || pet.Mp != remaining)
+                throw new InvalidOperationException($"宠物第 {engine.Round} 回合应使用 {expected}，剩余法力 {remaining}。");
+        }
+
+        var fox = Create("fox", 60);
+        Check(fox, "foxfire", 40);
+        Check(fox, "foxfire", 20);
+        Check(fox, "foxfire", 0);
+        Check(fox, "bite", 0);
+        Check(Create("fox", 19), "bite", 19);
+        var manual = Create("fox", 20);
+        Check(manual, "bite", 20, "bite");
+        manual.Player.Alive = false;
+        Check(manual, "defend", 20, "defend");
+        Check(manual, "foxfire", 0);
+
+        var dragon = Create("ss_1227", 60);
+        Check(dragon, "ss_kl", 30);
+        Check(dragon, "ss_sl_bw", 0);
+        var demon = Create("ss_1221", 60);
+        Check(demon, "ss_qk", 30);
+        Check(demon, "ss_hit", 30);
+        var guard = Create("ss_1225", 30);
+        guard.Pet.Absorb = 2;
+        Check(guard, "ss_sg", 0);
+        var snake = Create("ss_1223", 30);
+        snake.Pet.Guard = 2;
+        Check(snake, "ss_sx", 0);
+        Console.WriteLine("宠物自动：连续施法、法力边界、冷却换招、防护状态及手动指令验证通过。");
     }
 
     static void VerifyFoxfireTargets()

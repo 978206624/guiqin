@@ -334,7 +334,9 @@ namespace GuiQin.Battle
         {
             var p = Player;
             if (p == null || !p.Alive) return new BattleCmd { type = "none" };
-            Func<string, bool> ok = id => PlayerSkills.Contains(id) && Sk(id) != null && p.Mp >= Sk(id).mp;
+            // 人物在回合开始前选招，出手前 StatusStart 还会把冷却减一。
+            bool Ready(string id) => PlayerSkills.Contains(id) && Sk(id) != null && p.Mp >= Sk(id).mp &&
+                (!p.Cd.TryGetValue(id, out int cd) || cd <= 1);
             var foes = Living("enemy"); var mates = Units.Where(x => x.Side == "ally").ToList();
             Func<BUnit, int> idOf = x => x != null ? x.Id : -1;
             if (PlayerAuto.Count > 0)
@@ -350,7 +352,7 @@ namespace GuiQin.Battle
                     { "teamStart", () => !mates.Any(x => x.Alive && x.St.ContainsKey("bless")) } };
                 foreach (var kv in PlayerAuto)
                 {
-                    Func<bool> c; if (!ok(kv.Key) || !cond.TryGetValue(kv.Value, out c) || !c()) continue;
+                    Func<bool> c; if (!Ready(kv.Key) || !cond.TryGetValue(kv.Value, out c) || !c()) continue;
                     var sk = Sk(kv.Key);
                     if (sk.target == "one")
                     {
@@ -362,12 +364,15 @@ namespace GuiQin.Battle
                     }
                     return new BattleCmd { type = "skill", skill = kv.Key };
                 }
-                return new BattleCmd { type = "skill", skill = "attack", target = idOf(Weakest("enemy")) };
             }
-            if (p.Hp < p.MaxHp * 0.35f && ok("ningshen")) return new BattleCmd { type = "skill", skill = "ningshen" };
-            if (foes.Count >= 3 && ok("zongheng")) return new BattleCmd { type = "skill", skill = "zongheng" };
-            if (Sk("pokong") != null && PlayerSkills.Contains("pokong") && p.Mp >= Sk("pokong").mp + 80) return new BattleCmd { type = "skill", skill = "pokong", target = idOf(Weakest("enemy")) };
-            return new BattleCmd { type = "skill", skill = "attack", target = idOf(Weakest("enemy")) };
+            else
+            {
+                if (p.Hp < p.MaxHp * 0.35f && Ready("ningshen")) return new BattleCmd { type = "skill", skill = "ningshen" };
+                if (foes.Count >= 3 && Ready("zongheng")) return new BattleCmd { type = "skill", skill = "zongheng" };
+            }
+            // 没有命中职业条件时，仍可按技能表使用攻击技，不绕过治疗、增益或自损条件。
+            string attack = PlayerSkills.FirstOrDefault(id => Ready(id) && Sk(id).power > 0 && Sk(id).selfCost <= 0);
+            return new BattleCmd { type = "skill", skill = attack ?? "attack", target = idOf(Weakest("enemy")) };
         }
 
         // 其余单位的出手，按 ai 类型决定
@@ -383,6 +388,19 @@ namespace GuiQin.Battle
                 return foes[0];
             };
             Func<string, BUnit, BattleCmd> sk = (id, t) => new BattleCmd { type = "skill", skill = id, target = t != null ? t.Id : -1 };
+            if (u == Pet && (u.Ai == "fox" || u.Ai == "ss"))
+            {
+                // 第一项是普攻。按配置顺序尝试主动技能，冷却已在回合开始时递减。
+                var target = u.Ai == "fox" ? low : pickFoe();
+                for (int i = 1; i < PetSkills.Count; i++)
+                {
+                    string id = PetSkills[i]; var k = Sk(id);
+                    if (k == null || u.Cd.ContainsKey(id) || u.Mp < GuiQin.Pets.PetService.ManaCost(id, (int)k.mp)) continue;
+                    if ((k.absorb > 0 && u.Absorb > 0) || (k.guard > 0 && u.Guard > 0)) continue;
+                    return sk(id, target);
+                }
+                return sk(PetSkills[0], target);
+            }
             switch (u.Ai)
             {
                 case "heal": return hurt != null && hurt.Hp < hurt.MaxHp * 0.6f ? sk("heal_ally", hurt) : sk("attack", pickFoe());
@@ -390,19 +408,6 @@ namespace GuiQin.Battle
                 case "striker": return sk("snipe", low);
                 case "tank": return sk("smash", pickFoe());
                 case "boss": return Round % 3 == 0 ? sk("sweep", null) : sk("attack", pickFoe());
-                case "ss":
-                    {
-                        string pick = null;
-                        if (u.Kit != null)
-                            foreach (var a in u.Kit)
-                            {
-                                var k = Sk(a.Key) ?? new SkillDef();
-                                if (u.Cd.ContainsKey(a.Key) || (k.absorb > 0 && u.Absorb > 0) || (k.guard > 0 && u.Guard > 0)) continue;
-                                if (rng.NextDouble() < a.Value) { pick = a.Key; break; }
-                            }
-                        return sk(pick ?? "ss_hit", pickFoe());
-                    }
-                case "fox": return sk(rng.NextDouble() < 0.35 ? "foxfire" : "bite", low);
                 default: return sk(u.Row == "pet" ? "bite" : "attack", pickFoe());
             }
         }

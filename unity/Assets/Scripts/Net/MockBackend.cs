@@ -155,6 +155,7 @@ namespace GuiQin.Net
                 role = r; enteredServer = kv.Key;
                 GuiQin.Train.TrainService.EnsureSkl(role);
                 QuestService.EnsureSectLevel(role);
+                if (!resume && battle == null) new InventoryService(role).ApplyEquippedPouchOnLoad();
                 return Reply(new EnterResp { role = Clone(role) });
             }
             return Task.FromResult(Result<EnterResp>.Fail(Code.Protocol, "没有这个角色"));
@@ -258,7 +259,8 @@ namespace GuiQin.Net
                 case BagCmd.Get: ok = true; svc.Msg = null; break;
                 case BagCmd.Rest: { var st = RoleStats.Compute(role.cls, role.lv, role.bag); bool need = role.hp >= 0 && role.hp < st.maxHp || role.mp >= 0 && role.mp < st.maxMp; role.hp = -1; role.mp = -1; ok = true; svc.Msg = need ? "歇了一会儿，气血法力回满" : null; break; }
                 case BagCmd.Gift: ok = svc.DailyGift(DateTime.UtcNow); break;
-                case BagCmd.Use: ok = q.storeInPouch ? svc.StoreManaPotion(q.id) : svc.Use(q.id); break;
+                case BagCmd.QuickMana: ok = svc.QuickMana(); break;
+                case BagCmd.Use: ok = q.storeInPouch ? svc.StorePotion(q.id) : svc.Use(q.id); break;
                 case BagCmd.Equip: ok = svc.Equip(q.id); break;
                 case BagCmd.Unequip: ok = svc.Unequip(q.slot); break;
                 case BagCmd.Sell: ok = svc.Sell(q.id); break;

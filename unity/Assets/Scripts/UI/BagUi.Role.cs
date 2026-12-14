@@ -260,6 +260,7 @@ namespace GuiQin
             if (type == "equip")
                 desc = (selSlot == null ? StatText(id) + "\n" + CompareText(id) :
                     BonusText(RoleStats.SlotBonus(Bag, selSlot))) + "\n" + desc;
+            if (InventoryService.PouchCapacity(id) > 0) desc = PouchStock(id) + "\n" + desc;
             RoleText(box.transform, "description", desc, 98, 49, 385, 112, 16, WebUi.Muted, TextAnchor.UpperLeft).supportRichText = true;
             string command = selSlot != null ? BagCmd.Unequip : type == "equip" ? BagCmd.Equip : type == "potion" ? BagCmd.Use : null;
             if (command != null)
@@ -269,6 +270,9 @@ namespace GuiQin
                 WebUi.At((RectTransform)Ui.Btn("itemAction", box.transform, label, 19, WebUi.Red,
                     () => Do(command, new BagOpReq { id = slot == null ? id : null, slot = slot })).transform, 496, 18, 123, 44);
             }
+            if (selSlot == null && CanStorePotion(id))
+                WebUi.At((RectTransform)Ui.Btn("storeInPouch", box.transform, StorePotionLabel, 19, WebUi.Purple,
+                    () => StorePotion(id)).transform, 496, 72, 123, 44);
             WebUi.At(box.rectTransform, 0, y, RoleWidth, 169);
             return 169;
         }

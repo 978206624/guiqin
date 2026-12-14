@@ -75,11 +75,64 @@ namespace GuiQin.Inventory
         public int ItemCount(string id) { return Count(id); }
         public bool Take(string id, int n) { if (n <= 0 || Count(id) < n) return false; AddItem(id, -n); return true; }
 
+        // 快捷回气丹优先补出战宠物，人物分配余量。直接服药和药囊储备各自沿用原规则。
+        public bool QuickMana()
+        {
+            const string id = "mp_potion";
+            if (Count(id) <= 0) return Fail("没有回气丹了，找货郎买点吧");
+            int amount = (int)Item(id)["mp"];
+            string pet = PetService.ActiveId(role);
+            int current = PetService.CurrentMana(role, pet);
+            int petAdd = Math.Min(amount, PetService.MaxMana(role.lv) - current);
+            int playerAdd = Math.Min(amount - petAdd, Math.Max(0, Stats().maxMp - Mp));
+            if (petAdd == 0 && playerAdd == 0) return Fail("人物和宠物法力已满");
+
+            AddItem(id, -1);
+            if (petAdd > 0) PetService.SaveMana(role, pet, current + petAdd);
+            if (playerAdd > 0) role.mp += playerAdd;
+            return Ok("使用回气丹" + (petAdd > 0 ? "，宠物法力 +" + petAdd : "") + (playerAdd > 0 ? "，人物法力 +" + playerAdd : ""));
+        }
+
+        public static int PouchCapacity(string id) => (int?)Item(id)?["pouchCapacity"] ?? 0;
+
+        // 各款商城药囊限持一件，旧存档和首次获得的药囊从满储量开始。
+        public static int PouchHealth(BagState bag, string id)
+        {
+            int capacity = PouchCapacity(id);
+            return capacity > 0 && bag.pouchHealth.TryGetValue(id, out int left)
+                ? Math.Max(0, Math.Min(left, capacity)) : capacity;
+        }
+
+        public static bool IsHealthPotion(string id)
+        {
+            var item = Item(id);
+            return item != null && Type(item) == "potion" && (int?)item["hp"] > 0 && item["mp"] == null;
+        }
+
+        public bool StorePotion(string id)
+        {
+            if (id == "mp_potion") return StoreManaPotion(id);
+            if (!IsHealthPotion(id) || Count(id) <= 0) return Fail("没有可存入的回血药");
+            if (!HasPouch || PouchCapacity(Bag.equip["pouch"]) == 0) return Fail("请先装备可补充药量的药囊");
+            return RefillPouch(id, (int)Item(id)["hp"]);
+        }
+
+        bool RefillPouch(string id, int amount)
+        {
+            string pouch = Bag.equip["pouch"];
+            int left = PouchHealth(Bag, pouch);
+            if (PouchCapacity(pouch) - left < amount) return Fail("药囊剩余空间不足，未消耗药品");
+            AddItem(id, -1);
+            Bag.pouchHealth[pouch] = left + amount;
+            return Ok("存入" + Name(id) + "，药囊余量 +" + amount);
+        }
+
         public bool StoreManaPotion(string id)
         {
             if (id != "mp_potion" || Count(id) <= 0) return Fail("没有可存入的回气丹");
             if (!HasPouch) return Fail("请先装备药囊");
             int amount = (int)Item(id)["mp"];
+            if (PouchCapacity(Bag.equip["pouch"]) > 0) return RefillPouch(id, amount);
             if (Bag.manaReserve > int.MaxValue - amount) return Fail("法力储备已满");
             AddItem(id, -1);
             Bag.manaReserve += amount;
@@ -89,25 +142,54 @@ namespace GuiQin.Inventory
 
         bool HasPouch => Bag.equip.TryGetValue("pouch", out string id) && !string.IsNullOrEmpty(id);
 
+        // 已穿戴商城药囊的旧档补一次装备效果。后续重登、断线重连不重复扣药量。
+        public bool ApplyEquippedPouchOnLoad()
+        {
+            if (Bag.pouchAutoApplied || !HasPouch || PouchCapacity(Bag.equip["pouch"]) == 0) return false;
+            RestorePouch();
+            return true;
+        }
+
+        public string RestorePouch()
+        {
+            if (!HasPouch) return null;
+            string id = Bag.equip["pouch"];
+            if (PouchCapacity(id) > 0)
+            {
+                Bag.pouchAutoApplied = true;
+                Bag.pouchHealth[id] = PouchHealth(Bag, id);
+            }
+            int heal = PouchHeal();
+            string mana = RestorePouchMana();
+            if (heal == 0) return mana;
+            return "药囊回血 +" + heal + (mana == null ? "" : "　" + mana);
+        }
+
         public string RestorePouchMana()
         {
-            if (Bag.manaReserve <= 0 || !HasPouch) return null;
-            int missing = Stats().maxMp - Mp;
-            int playerAdd = Math.Min(Bag.manaReserve, Math.Max(0, missing));
-            if (playerAdd > 0)
+            if (!HasPouch) return null;
+            string id = Bag.equip["pouch"];
+            int stock = PouchHealth(Bag, id);
+            if (Bag.manaReserve <= 0 && stock == 0) return null;
+
+            // 优先用完旧档已存的法力储备。商城药囊可直接用剩余通用药量补蓝。
+            int TakeMana(int missing)
             {
-                role.mp = Mp + playerAdd;
-                Bag.manaReserve -= playerAdd;
+                if (missing <= 0) return 0;
+                int saved = Math.Min(Math.Max(0, Bag.manaReserve), missing);
+                Bag.manaReserve -= saved;
+                int used = Math.Min(stock, missing - saved);
+                stock -= used;
+                if (used > 0) Bag.pouchHealth[id] = stock;
+                return saved + used;
             }
 
+            int playerAdd = TakeMana(Stats().maxMp - Mp);
+            if (playerAdd > 0) role.mp += playerAdd;
             string pet = PetService.ActiveId(role);
             int current = PetService.CurrentMana(role, pet);
-            int petAdd = Math.Min(Bag.manaReserve, PetService.MaxMana(role.lv) - current);
-            if (petAdd > 0)
-            {
-                PetService.SaveMana(role, pet, current + petAdd);
-                Bag.manaReserve -= petAdd;
-            }
+            int petAdd = TakeMana(PetService.MaxMana(role.lv) - current);
+            if (petAdd > 0) PetService.SaveMana(role, pet, current + petAdd);
 
             if (playerAdd == 0 && petAdd == 0) return null;
             var parts = new List<string>();
@@ -116,13 +198,19 @@ namespace GuiQin.Inventory
             return "药囊补蓝：" + string.Join("、", parts);
         }
 
-        // 药囊：战斗打赢后自动回血，回复量 = 药囊自带气血（含星级加成）。护符先不做，坑位保留
+        // 商城药囊按实际缺口扣药量，原有药囊仍按部位气血加成回血。
         public int PouchHeal()
         {
-            float v; if (!RoleStats.SlotBonus(Bag, "pouch").TryGetValue("hp", out v) || v <= 0) return 0;
-            int max = Stats().maxHp, cur = Hp, add = Math.Min((int)v, max - cur);
+            if (!HasPouch || role.hp < 0) return 0;
+            string id = Bag.equip["pouch"];
+            bool stored = PouchCapacity(id) > 0;
+            int available = stored ? PouchHealth(Bag, id) :
+                RoleStats.SlotBonus(Bag, "pouch").TryGetValue("hp", out float bonus) ? (int)bonus : 0;
+            int add = Math.Min(available, Stats().maxHp - role.hp);
             if (add <= 0) return 0;
-            role.hp = cur + add; return add;
+            if (stored) Bag.pouchHealth[id] = available - add;
+            role.hp += add;
+            return add;
         }
 
         // 战斗掉落 / 任务奖励入包：满了装不下的丢弃（真服务器应走邮件）
@@ -149,7 +237,8 @@ namespace GuiQin.Inventory
             AddItem(id, -1); if (!string.IsNullOrEmpty(old)) AddItem(old, 1);
             Bag.equip[slot] = id;
             role.hp = Math.Min(Hp, Stats().maxHp);
-            return Ok("装备了" + Name(id));
+            string restored = slot == "pouch" && PouchCapacity(id) > 0 ? RestorePouch() : null;
+            return Ok("装备了" + Name(id) + (restored == null ? "" : "　" + restored));
         }
 
         public bool Unequip(string slot)

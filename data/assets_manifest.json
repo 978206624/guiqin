@@ -445,11 +445,11 @@
  },
  "cls_novice_f": {
   "file": "assets/cls_novice_f.webp",
-  "bytes": 99808
+  "bytes": 80404
  },
  "cls_novice_m": {
   "file": "assets/cls_novice_m.webp",
-  "bytes": 84152
+  "bytes": 69482
  },
  "dummy": {
   "file": "assets/dummy.webp",
@@ -1465,6 +1465,22 @@
   "file": "assets/portal_array.webp",
   "bytes": 33478
  },
+ "quest_coins": {
+  "file": "assets/quest_coins.webp",
+  "bytes": 9876
+ },
+ "quest_exp": {
+  "file": "assets/quest_exp.webp",
+  "bytes": 8506
+ },
+ "quest_hp_potion": {
+  "file": "assets/quest_hp_potion.webp",
+  "bytes": 9242
+ },
+ "quest_peace_charm": {
+  "file": "assets/quest_peace_charm.webp",
+  "bytes": 8994
+ },
  "smith": {
   "file": "assets/smith.webp",
   "bytes": 16176
@@ -1487,7 +1503,7 @@
  },
  "walk_b_dao_dz_m": {
   "file": "assets/walk_b_dao_dz_m.webp",
-  "bytes": 200656
+  "bytes": 231332
  },
  "walk_b_dao_qm": {
   "file": "assets/walk_b_dao_qm.webp",
@@ -1495,7 +1511,7 @@
  },
  "walk_b_dao_qm_m": {
   "file": "assets/walk_b_dao_qm_m.webp",
-  "bytes": 200656
+  "bytes": 231332
  },
  "walk_b_dao_ty": {
   "file": "assets/walk_b_dao_ty.webp",
@@ -1503,11 +1519,11 @@
  },
  "walk_b_dao_ty_m": {
   "file": "assets/walk_b_dao_ty_m.webp",
-  "bytes": 200656
+  "bytes": 231332
  },
  "walk_b_mo_dj": {
   "file": "assets/walk_b_mo_dj.webp",
-  "bytes": 85126
+  "bytes": 265776
  },
  "walk_b_mo_dj_m": {
   "file": "assets/walk_b_mo_dj_m.webp",
@@ -1515,7 +1531,7 @@
  },
  "walk_b_mo_dz": {
   "file": "assets/walk_b_mo_dz.webp",
-  "bytes": 88618
+  "bytes": 265776
  },
  "walk_b_mo_dz_m": {
   "file": "assets/walk_b_mo_dz_m.webp",
@@ -1523,7 +1539,7 @@
  },
  "walk_b_mo_ms": {
   "file": "assets/walk_b_mo_ms.webp",
-  "bytes": 115322
+  "bytes": 265776
  },
  "walk_b_mo_ms_m": {
   "file": "assets/walk_b_mo_ms_m.webp",
@@ -1531,11 +1547,11 @@
  },
  "walk_b_novice_f": {
   "file": "assets/walk_b_novice_f.webp",
-  "bytes": 82652
+  "bytes": 69520
  },
  "walk_b_novice_m": {
   "file": "assets/walk_b_novice_m.webp",
-  "bytes": 71212
+  "bytes": 59670
  },
  "walk_f": {
   "file": "assets/walk_f.webp",
@@ -1547,7 +1563,7 @@
  },
  "walk_f_dao_dz_m": {
   "file": "assets/walk_f_dao_dz_m.webp",
-  "bytes": 233928
+  "bytes": 267032
  },
  "walk_f_dao_qm": {
   "file": "assets/walk_f_dao_qm.webp",
@@ -1555,7 +1571,7 @@
  },
  "walk_f_dao_qm_m": {
   "file": "assets/walk_f_dao_qm_m.webp",
-  "bytes": 233928
+  "bytes": 267032
  },
  "walk_f_dao_ty": {
   "file": "assets/walk_f_dao_ty.webp",
@@ -1563,11 +1579,11 @@
  },
  "walk_f_dao_ty_m": {
   "file": "assets/walk_f_dao_ty_m.webp",
-  "bytes": 233928
+  "bytes": 267032
  },
  "walk_f_mo_dj": {
   "file": "assets/walk_f_mo_dj.webp",
-  "bytes": 96746
+  "bytes": 268448
  },
  "walk_f_mo_dj_m": {
   "file": "assets/walk_f_mo_dj_m.webp",
@@ -1575,7 +1591,7 @@
  },
  "walk_f_mo_dz": {
   "file": "assets/walk_f_mo_dz.webp",
-  "bytes": 83782
+  "bytes": 268448
  },
  "walk_f_mo_dz_m": {
   "file": "assets/walk_f_mo_dz_m.webp",
@@ -1583,7 +1599,7 @@
  },
  "walk_f_mo_ms": {
   "file": "assets/walk_f_mo_ms.webp",
-  "bytes": 114720
+  "bytes": 268448
  },
  "walk_f_mo_ms_m": {
   "file": "assets/walk_f_mo_ms_m.webp",
@@ -1591,11 +1607,11 @@
  },
  "walk_f_novice_f": {
   "file": "assets/walk_f_novice_f.webp",
-  "bytes": 83626
+  "bytes": 68526
  },
  "walk_f_novice_m": {
   "file": "assets/walk_f_novice_m.webp",
-  "bytes": 74740
+  "bytes": 63620
  },
  "wheel": {
   "file": "assets/wheel.webp",

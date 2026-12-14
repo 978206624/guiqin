@@ -47,7 +47,9 @@ namespace GuiQin
             coinLabel = Ui.Label("coin", bg.transform, "", 28, new Color(1f, 0.85f, 0.4f), TextAnchor.MiddleRight);
             Ui.Anchor(coinLabel.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-215, -70), new Vector2(-64, -12));
             manaReserveLabel = Ui.Label("manaReserve", bg.transform, "", 17, WebUi.Light, TextAnchor.MiddleLeft);
-            WebUi.At(manaReserveLabel.rectTransform, 24, 16, 170, 40);
+            WebUi.At(manaReserveLabel.rectTransform, 24, 10, 178, 58);
+            manaReserveLabel.resizeTextForBestFit = true;
+            manaReserveLabel.resizeTextMinSize = 13; manaReserveLabel.resizeTextMaxSize = 17;
             var x = WebUi.Close(bg.transform, Close);
             Ui.Anchor(x.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-50, -54), new Vector2(-10, -14));
             string[][] ts = { new[] { "Bag", "背包" }, new[] { "Equip", "装备" }, new[] { "Smith", "锻造" } };
@@ -102,6 +104,12 @@ namespace GuiQin
         }
         static string Fmt(string k, float v) { return StatName[k] + " +" + (RoleStats.IsPct(k) ? v.ToString("0.#") + "%" : ((int)v).ToString()); }
         static string SlotName(string s) { return (string)GameData.Raw["slots"][s]; }
+
+        string PouchStock(string id) => $"药量 {InventoryService.PouchHealth(Bag, id):N0} / {InventoryService.PouchCapacity(id):N0}";
+        bool HasSharedPouch => Bag.equip.TryGetValue("pouch", out var pouch) && InventoryService.PouchCapacity(pouch) > 0;
+        bool CanStorePotion(string id) => id == "mp_potion" || (HasSharedPouch && InventoryService.IsHealthPotion(id));
+        string StorePotionLabel => HasSharedPouch ? "补充药量" : "存入药囊";
+        void StorePotion(string id) => Do(BagCmd.Use, new BagOpReq { id = id, storeInPouch = true });
 
         static string StatText(string id)
         {
@@ -183,9 +191,12 @@ namespace GuiQin
             var role = Role; if (role == null || role.bag == null) return;
             coinLabel.gameObject.SetActive(!fromRole && tab != Tab.Mall);
             coinLabel.text = "银两 " + role.coin.ToString("N0");
+            Bag.equip.TryGetValue("pouch", out var pouch);
             manaReserveLabel.gameObject.SetActive(!fromRole && tab == Tab.Bag &&
-                (Bag.manaReserve > 0 || Bag.equip.ContainsKey("pouch")));
-            manaReserveLabel.text = "药囊法力储备 " + Bag.manaReserve;
+                (Bag.manaReserve > 0 || !string.IsNullOrEmpty(pouch)));
+            manaReserveLabel.text = HasSharedPouch
+                ? $"药囊余量 {InventoryService.PouchHealth(Bag, pouch):N0}" + (Bag.manaReserve > 0 ? $"\n法力储备 {Bag.manaReserve:N0}" : "")
+                : $"法力储备 {Bag.manaReserve:N0}";
             title.text = fromRole ? "角色" : tab == Tab.Mall ? "商城" : tab == Tab.Shop ? ((string)GameData.Raw["shops"]?[shopId]?["name"] ?? "商店") :
                 tab == Tab.Smith ? "铁匠铺" : tab == Tab.Equip ? "装备" : "背包";
             bool storefront = tab == Tab.Shop || tab == Tab.Mall;
@@ -281,16 +292,19 @@ namespace GuiQin
             var sb = new StringBuilder();
             sb.Append("<b>").Append(ItemName(selId)).Append("</b>　").Append(type == "potion" ? "药品" : type == "equip" ? SlotName((string)it["slot"]) : type == "gem" ? "宝石" : "材料");
             sb.Append("　×").Append(Bag.items[selId]).Append("\n");
-            string st = StatText(selId); if (st != "") sb.Append(st).Append("\n");
+            string st = StatText(selId);
+            bool pouch = InventoryService.PouchCapacity(selId) > 0;
+            if (pouch) st += "　" + PouchStock(selId);
+            if (st != "") sb.Append(st).Append("\n");
             if (type == "equip") sb.Append(CompareText(selId)).Append("\n");
             if (it["desc"] != null) sb.Append("<size=20>").Append((string)it["desc"]).Append("</size>");
             var mallIcon = MallItemArt.Get(selId);
             PlaceIcon(box.transform, mallIcon, 12, 12, 80);
-            Info(box.transform, sb.ToString(), new Vector2(mallIcon != null ? 104 : 16, 76), new Vector2(-16, 240));
+            Info(box.transform, sb.ToString(), new Vector2(mallIcon != null ? 104 : 16, 76), new Vector2(-16, 240), pouch ? 20 : 24);
             var row = Ui.Rect("acts", box.transform); Ui.Anchor(row, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 8), new Vector2(-12, 68));
             int slot = 0; string id = selId;
             if (type == "potion") Act(row, "使用", slot++, new Color(0.2f, 0.5f, 0.3f), () => Do(BagCmd.Use, new BagOpReq { id = id }));
-            if (id == "mp_potion") Act(row, "存入药囊", slot++, WebUi.Purple, () => Do(BagCmd.Use, new BagOpReq { id = id, storeInPouch = true }));
+            if (CanStorePotion(id)) Act(row, StorePotionLabel, slot++, WebUi.Purple, () => StorePotion(id));
             if (type == "equip") Act(row, "装备", slot++, new Color(0.2f, 0.5f, 0.3f), () => Do(BagCmd.Equip, new BagOpReq { id = id }));
             if (type == "gem" && (int)it["lv"] < 5) Act(row, "合成", slot++, new Color(0.45f, 0.3f, 0.6f), () => Do(BagCmd.Merge, new BagOpReq { id = id }), Bag.items[id] >= 3);
             if (type != "potion" && it["price"] != null && (int)it["price"] > 0) Act(row, "出售 " + (int)it["price"], slot++, new Color(0.55f, 0.35f, 0.15f), () => Do(BagCmd.Sell, new BagOpReq { id = id }));
@@ -336,7 +350,9 @@ namespace GuiQin
             else
             {
                 GearState g; Bag.gear.TryGetValue(selSlot, out g); g = g ?? new GearState();
-                sb.Append("<b>").Append(ItemName(eid)).Append(Stars(g.star)).Append("</b>\n").Append(BonusText(RoleStats.SlotBonus(Bag, selSlot))).Append("\n");
+                sb.Append("<b>").Append(ItemName(eid)).Append(Stars(g.star)).Append("</b>");
+                if (InventoryService.PouchCapacity(eid) > 0) sb.Append("　").Append(PouchStock(eid));
+                sb.Append("\n").Append(BonusText(RoleStats.SlotBonus(Bag, selSlot))).Append("\n");
                 int socks = ((JArray)GameData.Raw["forge"]["sockets"]).Count(n => g.star >= (int)n);
                 sb.Append("宝石孔 ").Append(socks).Append("/4：");
                 for (int i = 0; i < 4; i++) sb.Append(i < socks ? (i < g.gems.Count && g.gems[i] != null ? "[" + ItemName(g.gems[i]) + "]" : "[空]") : "[锁]").Append(" ");
@@ -502,6 +518,7 @@ namespace GuiQin
             }
 
             Bag.items.TryGetValue(selected.item, out int owned);
+            if (Bag.equip.ContainsValue(selected.item)) owned++;
             string desc = selected.kind + " · 等级 " + selected.level + " · 已有 " + owned +
                 (selected.bound ? " · 绑定" : "") + "\n" + selected.desc;
             PlaceIcon(detail.transform, Icon(selected.item), 16, 16, 88);

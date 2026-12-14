@@ -87,6 +87,14 @@ for i,n in enumerate(['hp_potion','mp_potion','iron_sword','steel_sword','cloth_
     c.resize((128,128),Image.LANCZOS).save(f'{AD}/item_{n}.webp',quality=92)
 
 
+# 任务奖励的无框图标，与背包原图分开使用。
+with Image.open(G+'/quest_rewards.png') as rewards:
+    w,h=rewards.width//2,rewards.height//2
+    for i,n in enumerate(['exp','coins','hp_potion','peace_charm']):
+        x,y=i%2*w,i//2*h
+        icon=rewards.crop((x,y,x+w,y+h)).convert('RGBA')
+        icon.resize((160,160),Image.LANCZOS).save(f'{AD}/quest_{n}.webp',quality=94)
+
 # 装备图标（十二部位新增）：两张 4x3 图标表，绿幕底，逐格抠出
 GEAR={'gear1':['wood_beads','copper_ring','leather_bracer','leather_cap','linen_belt','linen_legs','cloth_boots','bronze_bell','peace_charm','herb_pouch','iron_armor','steel_saber'],
       'gear2':['jade_pendant','silver_ring','steel_bracer','iron_helm','jade_belt','iron_greaves','cloud_boots','bagua_mirror','jade_charm','brocade_pouch','scale_armor','jade_sword']}
@@ -181,12 +189,13 @@ for n,src in [('dao_ty',DA+'/port_ty.png' if os.path.exists(DA+'/port_ty.png') e
     c=keyed(src); c=c.crop(c.getchannel('A').point(lambda v:255 if v>40 else 0).getbbox())
     c=c.resize((round(c.width*900/c.height),900),Image.LANCZOS); c.save(f'{AD}/cls_{n}.webp',quality=64,method=6); dao_head(c,n)
 # 新手男 / 女：参考 kunkunxunqin 创角预览里的赤绳少年 / 青带少女，用本游戏的手绘画风重画（art-src/novice-kk/）
+# 立绘去掉木棍后裁切范围变窄，新手头像沿用 sprites-cut 中已裁好的两张。
 NK=G+'/novice-kk'
 for k,n in [('nf','novice_f'),('nm','novice_m')]:
     walk_sheet(f'{NK}/walkf_{k}.png','walk_f_'+n,118,flip=True); walk_sheet(f'{NK}/walkb_{k}.png','walk_b_'+n,118)
     cut_row(f'{NK}/back_{k}.png',['b_'+n],{'b_'+n:126})
     c=keyed(f'{NK}/port_{k}.png'); c=c.crop(c.getchannel('A').point(lambda v:255 if v>40 else 0).getbbox())
-    c=c.resize((round(c.width*900/c.height),900),Image.LANCZOS); c.save(f'{AD}/cls_{n}.webp',quality=64,method=6); dao_head(c,n)
+    c=c.resize((round(c.width*900/c.height),900),Image.LANCZOS); c.save(f'{AD}/cls_{n}.webp',quality=64,method=6)
 # 道家男角色（天音 / 琴魔）：人物参考新手男，风格参考女主
 DM=G+'/daoist-m'
 for k in ['ty','qm']:
@@ -210,6 +219,15 @@ for _dr,(_d,_idx) in build_full.CYCLE.items():
     _idle.save(f'{AD}/idle_{_dr}_dao.webp',quality=92,method=4)
     _sh,_sz=build_full.sheet(_d,_idx,(_idle,size[f'idle_{_dr}_dao']))
     for _k in build_full.KEYS: _sh.save(f'{AD}/walk_{_dr}_{_k}.webp',quality=92,method=6); size[f'walk_{_dr}_{_k}']=_sz
+# 道家男三职业共用无琴行走图，末格为同一段 GIF 的收脚姿势。
+for _dr,(_d,_idx,_stand) in build_full.MALE_CYCLE.items():
+    _sh,_sz=build_full.sheet(_d,_idx,stand_idx=_stand)
+    _src=f'{AD}/walk_{_dr}_dao_dz_m.webp'
+    _sh.save(_src,quality=92,method=6)
+    for _k in build_full.KEYS:
+        _name=f'walk_{_dr}_{_k}_m'
+        if _k!='dao_dz': shutil.copyfile(_src,f'{AD}/{_name}.webp')
+        size[_name]=_sz
 
 # 施法帧动画（art-src/cast-anim，图像生成：背影施法 4 帧）→ bc_<id>：4 格等宽精灵表，脚底对齐、按首帧身高缩放到与 b_ 立绘同尺寸
 def cast_anim(src,name,stand_h=126):
@@ -250,11 +268,21 @@ for h in ['ms','dj','dz']:
     for g in ['f','m']:
         n='mo_'+h+('_m' if g=='m' else ''); d=f'{MJ}/{h}_{g}'
         if not os.path.exists(d+'/walkf.png'): continue
-        walk_sheet(d+'/walkf.png','walk_f_'+n,118,flip=True); walk_sheet(d+'/walkb.png','walk_b_'+n,118)
+        if g=='m':
+            walk_sheet(d+'/walkf.png','walk_f_'+n,118,flip=True); walk_sheet(d+'/walkb.png','walk_b_'+n,118)
         cut_row(d+'/back.png',['b_'+n],{'b_'+n:126})
         c=keyed(d+'/port.png'); c=c.crop(c.getchannel('A').point(lambda v:255 if v>40 else 0).getbbox())
         c=c.resize((round(c.width*900/c.height),900),Image.LANCZOS); c.save(f'{AD}/cls_{n}.webp',quality=58,method=6); dao_head(c,n)
         if os.path.exists(d+'/cast.png'): cast_anim(d+'/cast.png','bc_'+n)
+# 墨家女三职业共用无武器行走图，末格为收脚姿势。
+for _dr,(_d,_idx,_stand) in build_full.MO_F_CYCLE.items():
+    _sh,_sz=build_full.sheet(_d,_idx,stand_idx=_stand,mo_dir=_dr)
+    _src=f'{AD}/walk_{_dr}_mo_dj.webp'
+    _sh.save(_src,quality=92,method=6)
+    for _k in ['mo_dj','mo_dz','mo_ms']:
+        _name=f'walk_{_dr}_{_k}'
+        if _k!='mo_dj': shutil.copyfile(_src,f'{AD}/{_name}.webp')
+        size[_name]=_sz
 # 神兽：直接用原作高清手绘帧（kunkunxunqin client/assets/pet_handpainted，tools/extract_hdpet.py 解出 PNG，tools/pet_cfg.py 从 aef/manifest 生成 art-src/shenshou/pets.json）。
 # 各帧按 manifest 的 region 摆回 1000×600 画布（身体原点 (500,560)），所有用到的帧裁成同一大小格子、水平翻转（原图朝右，本作我方朝左），拼成网格图集 bp_ss_<id>；
 # b_ss_<id> = 待机首帧的紧裁剪静图（地图 / 面板用）。图集元数据（格子大小、锚点、帧序列、释放帧）写进 ASSETS.pet。

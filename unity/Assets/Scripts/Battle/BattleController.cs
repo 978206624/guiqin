@@ -12,8 +12,8 @@ namespace GuiQin.Battle
     // 不做任何伤害 / 命中 / 暴击计算——这些全在服务端（BattleEngine）。
     public class BattleController : MonoBehaviour
     {
-        static Sprite[] groundFireFrames, soulWindupFrames, soulHitFrames;
-        static readonly int[] GroundFireSequence = { 0, 1, 2, 3, 2, 3, 2, 3, 2, 3, 4, 5 };
+        static Sprite[] soulWindupFrames, soulHitFrames;
+        static readonly int[] GroundFireSequence = { 1, 2, 3, 2, 3, 2, 3, 2, 3, 4, 5 };
         static readonly Vector3 Origin = new Vector3(1000f, 0f, 0f);          // 战场搭在远离地图的位置，不用销毁 / 重建地图
         static readonly Vector2 EnemyPerson = new Vector2(235, 520), EnemyPet = new Vector2(312, 612), AllyPet = new Vector2(408, 768), AllyPerson = new Vector2(485, 860), RowStep = new Vector2(84, -42);
         static readonly Dictionary<string, string[]> Badge = new Dictionary<string, string[]> {
@@ -117,7 +117,7 @@ namespace GuiQin.Battle
             var u = new BU { V = v, Pos = pos, Home = pos, Hp = v.hp, MaxHp = v.maxHp, Mp = v.mp, Phase = UnityEngine.Random.value * 6f };
             bool enemyDao = v.side == "enemy" && IsDaoPerson(v);
             string front = enemyDao ? "bc_front_" + v.sprite.Substring(2) : null;
-            if (enemyDao) u.FrontPose = DaoPose(front);
+            if (enemyDao) u.FrontPose = BattlePose(front);
             var sprite = u.FrontPose != null ? u.FrontPose[0] : Art.One(v.sprite);
             var sz = Art.Size(u.FrontPose != null ? front : v.sprite);
             u.Go = new GameObject("unit_" + v.id); u.Go.transform.SetParent(root, false);
@@ -426,21 +426,23 @@ namespace GuiQin.Battle
         IEnumerator Play(List<BattleEvent> evs)
         {
             BU actor = null; bool away = false;
-            List<BU> daoTargets = null;
+            List<BU> attackTargets = null;
+            string moFx = null;
+            bool foxfire = false;
             float groupScale = 0f;
             foreach (var e in evs)
             {
                 if (away && (e.t == "round" || e.t == "act" || e.t == "stun" || e.t == "defend" || e.t == "flee"))
                 { yield return Move(actor, actor.Home, 0.18f); away = false; yield return new WaitForSeconds(0.08f); }
                 var u = U(e.u);
-                bool grouped = groupScale > 0f && daoTargets.Count > 0;
+                bool grouped = groupScale > 0f && attackTargets.Count > 0;
                 switch (e.t)
                 {
                     case "round": break;
                     case "act":
                         {
                             actor = u; var s = SkillOf(e.skill);
-                            daoTargets = null; groupScale = 0f;
+                            attackTargets = null; groupScale = 0f; moFx = null;
                             var t0 = e.ts != null && e.ts.Length > 0 ? U(e.ts[0]) : null;
                             bool offensive = t0 != null && u != null && t0.V.side != u.V.side;
                             bool daoAttack = offensive && IsDaoPerson(u.V);
@@ -449,7 +451,9 @@ namespace GuiQin.Battle
                                 while (activeSpirit != null || u.Off != Vector2.zero || u.Go.transform.localPosition != ToLocal(u.Pos)) yield return null;
                             if (!e.followUp && e.skill != "attack" && e.skill != "bite" && u != null && s != null) Banner(u.V.name + " · " + s.name, 0.9f);
                             string pseq = u != null && t0 != null ? PetSeqFor(u, e.skill) : null;
-                            if (pseq != null)
+                            foxfire = e.skill == "foxfire";
+                            if (foxfire && !offensive) break;
+                            if (pseq != null && !foxfire)
                             {
                                 // 神兽原地出招，到释放帧播放对应特效，随后播放伤害事件。
                                 yield return new WaitForSeconds(0.06f);
@@ -478,21 +482,45 @@ namespace GuiQin.Battle
                                     for (int i = 1; i < e.ts.Length; i++)
                                     {
                                         var target = U(e.ts[i]);
-                                        if (target != null) dly = Mathf.Max(dly, PetFx(u, e.skill, target, i));
+                                        if (target != null) dly = Mathf.Max(dly, PetFx(u, e.skill, target));
                                     }
                                 if (dly > 0f) yield return new WaitForSeconds(dly * (cue == null ? 0.85f : 1f));
                                 break;
                             }
-                            if (daoAttack)
+                            if (t0 != null) moFx = MoEffectKey(u, e.skill);
+                            if (daoAttack || foxfire || moFx != null && offensive)
                             {
-                                daoTargets = new List<BU>();
+                                attackTargets = new List<BU>();
                                 foreach (int id in e.ts)
                                 {
                                     var target = U(id);
-                                    if (target != null && target.Alive && target.V.side != u.V.side) daoTargets.Add(target);
+                                    if (target != null && target.Alive && target.V.side != u.V.side) attackTargets.Add(target);
                                 }
-                                if (daoTargets.Count > 1) groupScale = Mathf.Clamp(0.64f * Mathf.Sqrt(3f / daoTargets.Count), 0.4f, 0.64f);
-                                if (daoTargets.Count > 0) yield return DangmoCast(u);
+                                if (attackTargets.Count == 0) break;
+                                if (foxfire)
+                                {
+                                    // 这里只在天狐身上聚火。目标端等待实际的 hit，避免给闪避、抵挡或吸收者点火。
+                                    if (attackTargets.Count > 1) groupScale = Mathf.Lerp(0.92f, 0.72f, (attackTargets.Count - 2) / 4f);
+                                    yield return FoxfireCast(u, pseq);
+                                    break;
+                                }
+                                if (attackTargets.Count > 1) groupScale = Mathf.Clamp(0.64f * Mathf.Sqrt(3f / attackTargets.Count), 0.4f, 0.64f);
+                                if (daoAttack) { yield return DangmoCast(u); break; }
+                            }
+                            if (moFx != null)
+                            {
+                                yield return MoCast(u, offensive ? t0 : null, groupScale > 0f, moFx);
+                                away = offensive;
+                                // 战魂歌和狂龙吼只有施放与状态事件，没有命中事件。
+                                if (!offensive)
+                                {
+                                    foreach (int id in e.ts)
+                                    {
+                                        var ally = U(id);
+                                        if (ally != null && ally.Alive && !PlayMoEffect(moFx, ally, 1f)) Burst(ally, CastColor(s), 0.3f, 1f, 0.4f, true);
+                                    }
+                                    yield return new WaitForSeconds(0.45f);
+                                }
                                 break;
                             }
                             if (offensive)
@@ -507,9 +535,17 @@ namespace GuiQin.Battle
                     case "hit":
                         if (u != null)
                         {
+                            bool targeted = attackTargets != null && attackTargets.Contains(u);
+                            // 连斩只有一个命中事件。前两斩只表现动作，第三斩沿用正常的扣血、飘字和击退。
+                            if (targeted && moFx == "fx_mo_slash") yield return MoCombo(actor, u);
                             SetHp(u, e.hp);
-                            bool daoHit = daoTargets != null && daoTargets.Contains(u);
-                            bool hasImpact = daoHit ? PlayDangmoImpact(u, actor, e.crit, groupScale) : PlayPetImpact(actor, u, e.skill, e.crit);
+                            bool foxHit = targeted && foxfire;
+                            bool daoHit = targeted && !foxfire && moFx == null;
+                            bool moHit = targeted && moFx != null;
+                            bool hasImpact = foxHit ? PlayFoxfireImpact(actor, u, e.crit, groupScale)
+                                : daoHit ? PlayDangmoImpact(u, actor, e.crit, groupScale)
+                                : moHit ? PlayMoEffect(moFx, u, (groupScale > 0f ? groupScale : 1f) * (e.crit ? 1.12f : 1f))
+                                : PlayPetImpact(actor, u, e.skill, e.crit);
                             if (!hasImpact)
                                 Burst(u, e.crit ? new Color(1f, 0.8f, 0.3f) : Color.white, 0.2f, e.crit ? 1.3f : 0.8f, 0.25f, false);
                             Float(u, (e.crit ? "暴击 " : "") + "-" + e.v, e.crit ? "crit" : e.v >= u.MaxHp * 0.25f ? "big" : "");
@@ -521,7 +557,7 @@ namespace GuiQin.Battle
                                 if (actor != null) StartCoroutine(Knock(u, actor, e.crit ? 30f : 15f));
                             }
                             if (u.Pa != null) StartCoroutine(PetPlay(u, "hit", null));
-                            if (!grouped) yield return new WaitForSeconds(daoHit ? 0.4f : 0.28f);
+                            if (!grouped) yield return new WaitForSeconds(targeted ? 0.4f : 0.28f);
                         }
                         break;
                     case "dot": if (u != null) { SetHp(u, e.hp); Float(u, string.IsNullOrEmpty(e.text) ? "-" + e.v : e.text + " -" + e.v, ""); yield return new WaitForSeconds(0.25f); } break;
@@ -541,7 +577,7 @@ namespace GuiQin.Battle
                         }
                         break;
                     case "float":
-                        if (u != null) Float(u, e.text, e.kind, daoTargets != null && e.kind == "info" && u.V.side != actor.V.side ? 36f : 0f);
+                        if (u != null) Float(u, e.text, e.kind, attackTargets != null && e.kind == "info" && u.V.side != actor.V.side ? 36f : 0f);
                         break;
                     case "mp": if (u != null) { u.Mp = e.mp; UpdateStat(); } break;
                     case "status": if (u != null) { u.Sts[e.st] = e.turns; RefreshSt(u); } break;
@@ -560,21 +596,142 @@ namespace GuiQin.Battle
                 }
                 // 群攻在同一帧反馈，致死时等 die 开始淡出。吸收是目标回血，出手者吸血不计入目标。
                 if (grouped && (e.t == "miss" || e.t == "heal" || e.t == "die" || e.t == "hit" && e.hp > 0)
-                    && daoTargets.Remove(u) && daoTargets.Count == 0) yield return new WaitForSeconds(0.4f);
+                    && attackTargets.Remove(u) && attackTargets.Count == 0) yield return new WaitForSeconds(0.4f);
             }
             if (away) { yield return Move(actor, actor.Home, 0.2f); }
             yield return new WaitForSeconds(0.1f);
         }
 
-        // ---------------- 道家攻击 ----------------
+        // ---------------- 墨家技能 ----------------
+        static string MoEffectKey(BU caster, string skill)
+        {
+            if (caster?.V.row != "person" || caster.V.sprite?.StartsWith("b_mo_", StringComparison.Ordinal) != true) return null;
+            switch (skill)
+            {
+                case "menghu_zs": case "menghu_ms": case "menghu_dj": return "fx_mo_tiger";
+                case "potian_zs": case "potian_ms": case "potian_dj": return "fx_mo_roar";
+                case "lianzhan": return "fx_mo_slash";
+                case "xueji": return "fx_mo_blood";
+                case "pojia": return "fx_mo_pojia";
+                case "cuogu": return "fx_mo_bone";
+                case "zhanhun": return "fx_mo_song";
+                case "kuanglong": return "fx_mo_dragon";
+                default: return null;
+            }
+        }
+
+        IEnumerator MoCast(BU caster, BU target, bool group, string effect)
+        {
+            bool tiger = effect == "fx_mo_tiger" && target != null;
+            var pose = BattlePose("bc_" + caster.V.sprite.Substring(2));
+            var idle = caster.Body.sprite;
+            if (pose != null) caster.Body.sprite = pose[0];
+            Vector2 dir = target != null ? (target.Home - caster.Home).normalized : Vector2.zero;
+            yield return Move(caster, caster.Home - dir * (tiger ? 18f : 9f), 0.12f);
+            if (pose != null) caster.Body.sprite = pose[1];
+            if (tiger)
+            {
+                // 影子沿地面前进，人物按抛物线跃起，落地后由命中事件决定是否出现虎爪。
+                var start = caster.Pos;
+                var end = Vector2.Lerp(caster.Home, target.Home, 0.76f);
+                for (float t = 0f; t < 0.20f; t += Time.deltaTime)
+                {
+                    float k = t / 0.20f;
+                    caster.Pos = Vector2.Lerp(start, end, Mathf.SmoothStep(0f, 1f, k));
+                    caster.BodyT.localPosition = Vector3.up * (4f * k * (1f - k) * 36f / Art.PX);
+                    yield return null;
+                }
+                caster.Pos = end;
+                caster.BodyT.localPosition = Vector3.zero;
+            }
+            else if (target != null) yield return Move(caster, Vector2.Lerp(caster.Home, target.Home, group ? 0.4f : 0.7f), 0.16f);
+            else yield return new WaitForSeconds(0.16f);
+            if (pose == null) yield break;
+            if (effect == "fx_mo_slash") caster.Body.sprite = idle;
+            else StartCoroutine(MoRecover(caster.Body, pose, idle));
+        }
+
+        IEnumerator MoCombo(BU caster, BU target)
+        {
+            var pose = BattlePose("bc_" + caster.V.sprite.Substring(2));
+            var idle = caster.Body.sprite;
+            var start = caster.Pos;
+            var dir = (target.Home - start).normalized;
+            var side = new Vector2(-dir.y, dir.x);
+            for (int i = 0; i < 2; i++)
+            {
+                float sign = i == 0 ? 1f : -1f;
+                float duration = i == 0 ? 0.22f : 0.26f;
+                StartCoroutine(Flash(target, new Color(1f, 0.5f, 0.5f)));
+                Shake(0.025f, 0.10f);
+                if (!PlayMoEffect("fx_mo_slash", target, i == 0 ? 0.78f : 0.88f, sign))
+                    Burst(target, Color.white, 0.15f, 0.6f, 0.15f, false);
+                for (float t = 0f; t < duration; t += Time.deltaTime)
+                {
+                    float k = t / duration;
+                    float reach = Mathf.Sin(Mathf.PI * Mathf.Sqrt(k));
+                    caster.Pos = start + (dir * 19f + side * (sign * 12f)) * reach;
+                    target.Off = dir * (reach * 9f);
+                    if (pose != null) caster.Body.sprite = pose[k < 0.44f ? 2 : k < 0.70f ? 3 : 1];
+                    yield return null;
+                }
+            }
+            target.Off = Vector2.zero;
+            caster.Pos = start + dir * 25f;
+            if (pose != null) StartCoroutine(MoRecover(caster.Body, pose, idle));
+        }
+
+        IEnumerator MoRecover(SpriteRenderer body, Sprite[] pose, Sprite idle)
+        {
+            body.sprite = pose[2];
+            yield return new WaitForSeconds(0.13f);
+            body.sprite = pose[3];
+            yield return new WaitForSeconds(0.10f);
+            body.sprite = idle;
+        }
+
+        bool PlayMoEffect(string key, BU target, float scale, float slashDirection = 0f)
+        {
+            float width = key == "fx_mo_roar" ? 280f : key == "fx_mo_song" || key == "fx_mo_dragon" ? 250f : 220f;
+            var frames = BattleFrames(key, 4, 2, width, new Vector2(0.5f, 0.5f));
+            if (frames == null) return false;
+            StartCoroutine(MoEffect(target, frames, scale, slashDirection));
+            return true;
+        }
+
+        IEnumerator MoEffect(BU target, Sprite[] frames, float scale, float slashDirection)
+        {
+            var effect = SoulSprite(frames[0]);
+            effect.name = frames[0].texture.name;
+            effect.transform.localScale = Vector3.one * scale;
+            bool quick = slashDirection != 0f;
+            if (quick) effect.transform.localRotation = Quaternion.Euler(0f, 0f, slashDirection * 45f);
+            // 快斩只用展开帧，两次斩光交错后迅速隐去。重斩及其他技能播放完整八帧。
+            for (float t = 0f; t < (quick ? 0.18f : 0.6f); t += Time.deltaTime)
+            {
+                int frame;
+                if (quick)
+                {
+                    frame = Mathf.Min(3, (int)(t / 0.035f));
+                    effect.color = new Color(1f, 1f, 1f, Mathf.Clamp01((0.18f - t) / 0.08f));
+                }
+                else frame = t < 0.15f ? (int)(t / 0.05f) : 3 + (int)((t - 0.15f) / 0.09f);
+                effect.sprite = frames[Mathf.Min(7, frame)];
+                effect.transform.localPosition = ToLocal(target.Pos + target.Off - Vector2.up * (target.H * 0.5f));
+                yield return null;
+            }
+            Destroy(effect.gameObject);
+        }
+
+        // ---------------- 战斗图集与道家攻击 ----------------
         const int CasterOrder = 3103;
         const float SpiritDuration = 1.2f, DaoShakeDuration = 0.22f;
-        static readonly Dictionary<string, Sprite[]> dangmoSheets = new Dictionary<string, Sprite[]>();
+        static readonly Dictionary<string, Sprite[]> battleSheets = new Dictionary<string, Sprite[]>();
 
         // 图集从左上开始排帧，pivot 按 Unity 的左下角原点传入。
-        static Sprite[] DangmoFrames(string key, int cols, int rows, float width, Vector2 pivot)
+        static Sprite[] BattleFrames(string key, int cols, int rows, float width, Vector2 pivot)
         {
-            if (dangmoSheets.TryGetValue(key, out var frames)) return frames;
+            if (battleSheets.TryGetValue(key, out var frames)) return frames;
             var tex = Art.Has(key) ? Art.Tex(key) : null;
             if (tex == null || tex.width % cols != 0 || tex.height % rows != 0) return null;
             int w = tex.width / cols, h = tex.height / rows;
@@ -582,20 +739,20 @@ namespace GuiQin.Battle
             for (int i = 0; i < frames.Length; i++)
                 frames[i] = Sprite.Create(tex, new Rect(i % cols * w, (rows - 1 - i / cols) * h, w, h),
                     pivot, w * Art.PX / width, 0, SpriteMeshType.FullRect);
-            return dangmoSheets[key] = frames;
+            return battleSheets[key] = frames;
         }
 
-        static Sprite[] DaoPose(string key)
+        static Sprite[] BattlePose(string key)
         {
             var size = Art.Size(key);
-            return size != null ? DangmoFrames(key, 4, 1, size[0], new Vector2(0.5f, 0f)) : null;
+            return size != null ? BattleFrames(key, 4, 1, size[0], new Vector2(0.5f, 0f)) : null;
         }
 
         IEnumerator DangmoCast(BU caster)
         {
-            var pose = caster.FrontPose ?? DaoPose("bc_" + caster.V.sprite.Substring(2));
+            var pose = caster.FrontPose ?? BattlePose("bc_" + caster.V.sprite.Substring(2));
             bool enemy = caster.V.side == "enemy";
-            var spirit = DangmoFrames(enemy ? "fx_dangmo_front" : "fx_dangmo_spirit", 6, 6, 480f, new Vector2(225f / 480f, 0f));
+            var spirit = BattleFrames(enemy ? "fx_dangmo_front" : "fx_dangmo_spirit", 6, 6, 480f, new Vector2(225f / 480f, 0f));
             Vector2 foot = caster.Pos + caster.Off, anchor = foot;
             // 敌方前排离掌心很近，收后魔影，让蓄力与命中分开。
             bool near = false;
@@ -639,7 +796,7 @@ namespace GuiQin.Battle
 
         bool PlayDangmoImpact(BU target, BU caster, bool critical, float groupScale)
         {
-            var frames = DangmoFrames("fx_dangmo_hit", 5, 4, 376f, new Vector2(0.5f, 0.5f));
+            var frames = BattleFrames("fx_dangmo_hit", 5, 4, 376f, new Vector2(0.5f, 0.5f));
             if (frames == null) return false;
             var center = target.Pos + target.Off - Vector2.up * (target.H * 0.5f);
             float scale = (groupScale > 0f ? groupScale : 1f) * (critical ? 1.12f : 1f);
@@ -921,23 +1078,8 @@ namespace GuiQin.Battle
         }
 
         // 返回结算伤害前的演出延时（秒）。狐焰从目标脚下腾起。
-        float PetFx(BU u, string skill, BU t, int targetIndex = 0)
+        float PetFx(BU u, string skill, BU t)
         {
-            if (skill == "foxfire")
-            {
-                if (groundFireFrames == null)
-                {
-                    var tex = Art.Tex("fx_foxfire_ground");
-                    if (tex == null) return 0f;
-                    groundFireFrames = new Sprite[6];
-                    int frameWidth = tex.width / groundFireFrames.Length;
-                    for (int i = 0; i < groundFireFrames.Length; i++)
-                        groundFireFrames[i] = Sprite.Create(tex, new Rect(i * frameWidth, 0, frameWidth, tex.height),
-                            new Vector2(0.5f, 0f), tex.height, 0, SpriteMeshType.FullRect);
-                }
-                StartCoroutine(GroundFire(t, targetIndex));
-                return 0.18f;
-            }
             petCues.TryGetValue(skill ?? "", out var cue);
             if (u == t)
             {
@@ -1084,26 +1226,104 @@ namespace GuiQin.Battle
             PetShield(caster, tint);
         }
 
-        IEnumerator GroundFire(BU target, int targetIndex)
+        // 灵狐焚天：三簇狐火从脚边升起，在天狐身前收束。只跟随本体，不向目标移动。
+        static Sprite[] FoxfireFrames() => BattleFrames("fx_foxfire_ground", 6, 1, Art.PX, new Vector2(0.5f, 0f));
+
+        IEnumerator FoxfireCast(BU caster, string sequence)
         {
-            var effect = new GameObject("ground-foxfire");
-            effect.transform.SetParent(root, false);
-            effect.transform.localPosition = ToLocal(target.Pos + target.Off + new Vector2(0f, 4f));
-            // 在同一批目标间轻微变化火焰的轮廓，地面锚点保持不动。
-            float scale = Mathf.Clamp(target.H * 1.15f, 96f, 150f) * (1f - targetIndex % 3 * 0.06f) / Art.PX;
-            effect.transform.localScale = new Vector3(scale, scale * 1.25f, scale);
-            var sr = effect.AddComponent<SpriteRenderer>();
-            sr.sortingOrder = 30000;
-            sr.flipX = targetIndex % 2 != 0;
-            var quickFrame = new WaitForSeconds(0.075f);
-            var burnFrame = new WaitForSeconds(0.092f + targetIndex % 3 * 0.008f);
-            foreach (int frame in GroundFireSequence)
+            const float windup = 0.48f;
+            var frames = FoxfireFrames();
+            var ring = SoulSprite(Art.RingSprite()); ring.name = "foxfire-cast";
+            var wisps = new SpriteRenderer[3];
+            for (int i = 0; i < wisps.Length; i++)
             {
-                sr.sprite = groundFireFrames[frame];
-                // 涌起后交替播放两帧狐焰，再切到火星和余烬。
-                yield return frame == 2 || frame == 3 ? burnFrame : quickFrame;
+                wisps[i] = SoulSprite(frames != null ? frames[1] : Art.Dot());
+                wisps[i].name = "foxfire-cast";
+                wisps[i].flipX = i == 1;
             }
-            Destroy(effect);
+            float h = caster.H, side = caster.V.flip ? 1f : -1f;
+            Vector2 focus = new Vector2(side * 0.8f, -0.55f) * h;
+            bool released = false;
+            // 天狐抬头前两帧各 120ms，放慢蓄力段，释放和收招跟随原有动作帧。
+            if (sequence != null) StartCoroutine(PetPlay(caster, sequence, () => released = true, 2f));
+            for (float t = 0f; sequence != null ? !released : t < windup; t += Time.deltaTime)
+            {
+                float p = Mathf.Clamp01(t / windup), gather = Mathf.SmoothStep(0f, 1f, (p - 0.32f) / 0.68f);
+                Vector2 feet = caster.Pos + caster.Off;
+                float diameter = h * Mathf.Lerp(1.85f, 0.78f, gather) / Art.PX;
+                ring.transform.localPosition = ToLocal(feet);
+                ring.transform.localScale = new Vector3(diameter, diameter * 0.34f, 1f);
+                ring.sortingOrder = caster.Body.sortingOrder - 1;
+                ring.color = new Color(1f, 0.68f, 0.15f, Mathf.Min(1f, p * 6f) * (1f - gather));
+                for (int i = 0; i < wisps.Length; i++)
+                {
+                    var flame = wisps[i];
+                    float angle = i * (2f * Mathf.PI / 3f) + p * 2.35f;
+                    float depth = Mathf.Sin(angle);
+                    var offset = new Vector2(0.78f * Mathf.Cos(angle), 0.22f * depth - 0.32f * p) * h;
+                    flame.transform.localPosition = ToLocal(feet + Vector2.Lerp(offset, focus, gather));
+                    flame.sortingOrder = depth < 0f && gather < 0.55f ? caster.Body.sortingOrder - 2 : 30000;
+                    if (frames != null) flame.sprite = frames[p < 0.18f ? 1 : 2 + ((int)(t * 16f) + i) % 2];
+                    float size = h * (0.27f + 0.25f * Mathf.Sin(p * Mathf.PI)) / Art.PX;
+                    flame.transform.localScale = new Vector3(size * 0.82f, size, 1f);
+                }
+                yield return null;
+            }
+            // 释放帧把脚环和三簇狐火收在前爪，金环与十字光芒原地绽开。
+            var origin = ToLocal(caster.Pos + caster.Off + focus);
+            ring.name = "foxfire-release"; ring.sortingOrder = 30000;
+            ring.transform.localPosition = origin;
+            foreach (var light in wisps)
+            {
+                light.name = "foxfire-release"; light.sprite = Art.Dot();
+                light.transform.localPosition = origin;
+                light.sortingOrder = 30001;
+            }
+            wisps[2].transform.localRotation = Quaternion.Euler(0f, 0f, 72f * side);
+            for (float t = 0f; t < 0.09f; t += Time.deltaTime)
+            {
+                float p = t / 0.09f, size = h * (0.38f + 0.49f * p) / Art.PX;
+                ring.transform.localScale = Vector3.one * size;
+                ring.color = new Color(1f, 0.74f, 0.22f, 0.95f * (1f - p));
+                wisps[0].transform.localScale = Vector3.one * (size * 1.25f);
+                wisps[0].color = new Color(1f, 0.46f, 0.06f, 0.48f * (1f - p));
+                wisps[1].transform.localScale = new Vector3(size * 1.6f, 0.09f * (1f - p), 1f);
+                wisps[2].transform.localScale = new Vector3(size, 0.065f * (1f - p), 1f);
+                wisps[1].color = wisps[2].color = new Color(1f, 0.97f, 0.72f, 1f - p);
+                yield return null;
+            }
+            foreach (var light in wisps) Destroy(light.gameObject);
+            Destroy(ring.gameObject);
+        }
+
+        bool PlayFoxfireImpact(BU caster, BU target, bool critical, float groupScale)
+        {
+            var frames = FoxfireFrames();
+            if (frames == null) return false;
+            float scale = (groupScale > 0f ? groupScale : 1f) * (critical ? 1.1f : 1f);
+            StartCoroutine(GroundFire(target, frames, scale));
+            StartCoroutine(PetHitSparks(caster, target, PetStaging.Fireball, new Color(1f, 0.42f, 0.07f), critical));
+            return true;
+        }
+
+        IEnumerator GroundFire(BU target, Sprite[] frames, float scale)
+        {
+            var sr = SoulSprite(frames[1]); sr.name = "ground-foxfire";
+            sr.transform.localPosition = ToLocal(target.Pos + target.Off + new Vector2(0f, 4f));
+            sr.flipX = target.V.id % 2 != 0;
+            float size = Mathf.Clamp(target.H * 1.2f, 104f, 160f) * scale / Art.PX;
+            // 命中即起火，爆发后退到人物背后，火柱逐渐收短至脚边。按时间取帧以适应战斗倍速。
+            for (float t = 0f; t < 1.02f; t += Time.deltaTime)
+            {
+                int step = t < 0.045f ? 0 : Mathf.Min(GroundFireSequence.Length - 1, 1 + (int)((t - 0.045f) / 0.098f));
+                sr.sprite = frames[GroundFireSequence[step]];
+                sr.sortingOrder = step < 2 ? 30000 : target.Body.sortingOrder - 2;
+                float fade = Mathf.SmoothStep(0f, 1f, (t - 0.14f) / 0.55f);
+                sr.transform.localScale = new Vector3(size, size * 1.25f * (1f - 0.46f * fade), 1f);
+                sr.color = new Color(1f, 1f, 1f, (1f - 0.26f * fade) * Mathf.Clamp01((1.02f - t) / 0.16f));
+                yield return null;
+            }
+            Destroy(sr.gameObject);
         }
 
         SpriteRenderer SoulSprite(Sprite sprite)

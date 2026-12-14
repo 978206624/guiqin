@@ -165,7 +165,10 @@ internal sealed partial class GameGateway(GameStore store, string rulesVersion)
             case Cmd.EnterGame:
                 var enter = Read<EnterReq>(request);
                 var entered = OwnRole(session, enter.roleId);
-                if (QuestService.EnsureSectLevel(entered.State) > 0) Save(session, entered);
+                bool changed = QuestService.EnsureSectLevel(entered.State) > 0;
+                if (enter.resume != true && !battles.ContainsKey(entered.State.id))
+                    changed |= new InventoryService(entered.State).ApplyEquippedPouchOnLoad();
+                if (changed) Save(session, entered);
                 // 重连续用当前角色的起点。旧客户端省略参数时，保留同一角色的起点。
                 if (session.Role != entered.State.id || enter.resume == false)
                     session.SessionChatAfter = store.LatestChatId();
@@ -192,7 +195,7 @@ internal sealed partial class GameGateway(GameStore store, string rulesVersion)
             TowerCmd.Enter or TowerCmd.Next or TowerCmd.Leave => Tower(session, role, request.cmd),
             Cmd.BattleStart => Start(role, Read<BattleStartReq>(request).stage),
             QuestCmd.Talk => Talk(session, role, Read<QuestTalkReq>(request).npc),
-            BagCmd.Get or BagCmd.Expand or BagCmd.Rest or BagCmd.Use or BagCmd.Equip or BagCmd.Unequip or BagCmd.MallBuy
+            BagCmd.Get or BagCmd.Expand or BagCmd.Rest or BagCmd.Use or BagCmd.QuickMana or BagCmd.Equip or BagCmd.Unequip or BagCmd.MallBuy
                 or BagCmd.Sell or BagCmd.Sort or BagCmd.ShopBuy or BagCmd.ShopSell or BagCmd.Forge or BagCmd.Inlay
                 or BagCmd.Uninlay or BagCmd.Merge or BagCmd.Gift => Bag(session, role, request),
             SectCmd.Join or SectCmd.Hall => Sect(session, role, request),
@@ -394,7 +397,8 @@ internal sealed partial class GameGateway(GameStore store, string rulesVersion)
             BagCmd.Expand => inventory.Expand(req.capacity),
             BagCmd.MallBuy => inventory.BuyMall(req.id, req.quantity, out purchase),
             BagCmd.Rest => Rest(),
-            BagCmd.Use => req.id != null && (req.storeInPouch ? inventory.StoreManaPotion(req.id) : inventory.Use(req.id)),
+            BagCmd.QuickMana => inventory.QuickMana(),
+            BagCmd.Use => req.id != null && (req.storeInPouch ? inventory.StorePotion(req.id) : inventory.Use(req.id)),
             BagCmd.Equip => req.id != null && inventory.Equip(req.id),
             BagCmd.Unequip => req.slot != null && inventory.Unequip(req.slot),
             BagCmd.Sell => req.id != null && inventory.Sell(req.id),

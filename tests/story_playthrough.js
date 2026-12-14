@@ -15,13 +15,17 @@ const S=require('os').tmpdir()+'/';
   const s=await st(); if(s.step>=s.n){console.log('DONE',s);break}
   if(s.step!==last){console.log(JSON.stringify(s)); last=s.step; idle=0}
   if(await pg.locator('#dialog').isVisible()){ if(shots<3&&i%5==0){await pg.screenshot({path:S+'s32_dlg'+(shots++)+'.png'})} await pg.locator('#dialog').click(); await pg.waitForTimeout(120); continue}
-  const sc=pg.locator('[data-act="sect:dao_ty"]'); if(await sc.isVisible().catch(()=>false)){ console.log('拜入天音'); await sc.click(); await pg.waitForTimeout(400); continue}
+  const sc=pg.locator('[data-act="sectTravel:taixuforest"],[data-act="joinDao"],[data-act="sect:dao_ty"]'); if(await sc.isVisible().catch(()=>false)){ console.log(await sc.innerText()); await sc.click(); await pg.waitForTimeout(400); continue}
   const fb=pg.locator('[data-act^="fight:"]'); if(await fb.first().isVisible().catch(()=>false)){ await fb.first().click(); await pg.waitForTimeout(600); continue}
   if(await pg.evaluate(()=>GAME.battle.active)){ 
     const a=pg.locator('[data-cmd="attack"]'); if(await a.isVisible().catch(()=>false)) {await a.click().catch(()=>{});} 
     const l=pg.locator('[data-act="leave"]'); if(await l.first().isVisible().catch(()=>false)){ await l.first().click(); await pg.waitForTimeout(400);} 
     await pg.waitForTimeout(250); continue }
   const l2=pg.locator('[data-act="leave"],[data-act="close"]'); if(await l2.first().isVisible().catch(()=>false)){ await l2.first().click(); await pg.waitForTimeout(300); continue }
-  await pg.locator('#quest').click().catch(()=>{}); await pg.waitForTimeout(900); idle++; if(idle>60){console.log('STUCK',await st());break}
+  if(!await pg.evaluate(()=>GAME.player.moving)){
+    await pg.locator('#qCurrent').click();
+    await pg.locator('#mBody [data-act="questGo"]').click();
+  }
+  await pg.waitForTimeout(900); idle++; if(idle>60){console.log('STUCK',await st());break}
  }
  await pg.screenshot({path:S+'s32_end.png'}); console.log('final',await st(),errs); await b.close()})();

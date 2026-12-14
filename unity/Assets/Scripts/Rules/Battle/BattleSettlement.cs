@@ -48,10 +48,7 @@ namespace GuiQin.Battle
                 if (b.Stage.tower && b.Stage.n > role.tower) { role.tower = b.Stage.n; end.note = (end.note != null ? end.note + "　" : "") + (b.Stage.n % 10 == 0 ? "本层首领已破，可以找塔内传送师上楼" : "玄兵塔进度 " + b.Stage.n + "/70"); }
                 end.step = role.step; end.cnt = role.cnt; end.tower = role.tower;
                 end.lv = role.lv; end.bond = role.bond;
-                var inventory = new InventoryService(role);
-                int heal = inventory.PouchHeal();      // 升级已回满时 hp = -1，不会再加
-                if (heal > 0) end.note = (end.note != null ? end.note + "　" : "") + "药囊回血 +" + heal;
-                var restored = inventory.RestorePouchMana();
+                var restored = new InventoryService(role).RestorePouch();
                 if (restored != null) end.note = (end.note != null ? end.note + "　" : "") + restored;
             }
             else if (eng.Over == "lose")

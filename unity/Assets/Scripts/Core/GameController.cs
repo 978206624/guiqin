@@ -297,9 +297,14 @@ namespace GuiQin
         {
             int n = 0; if (role != null && role.bag != null) role.bag.items.TryGetValue(id, out n);
             if (n <= 0) { toast.Show("没有" + (string)GameData.Raw["items"][id]["name"] + "了，找货郎买点吧"); return; }
-            var r = await net.BagOp(GuiQin.Inventory.BagCmd.Use, new GuiQin.Inventory.BagOpReq { id = id });
+            var current = role;
+            string cmd = id == "mp_potion" ? GuiQin.Inventory.BagCmd.QuickMana : GuiQin.Inventory.BagCmd.Use;
+            var r = await net.BagOp(cmd, new GuiQin.Inventory.BagOpReq { id = id });
+            if (!entered || role != current) return;
             if (!r.Ok) { toast.Show(r.msg); return; }
-            role.bag = r.data.bag; role.coin = r.data.coin; role.hp = r.data.hp; role.mp = r.data.mp; RefreshHud();
+            role.bag = r.data.bag; role.coin = r.data.coin; role.hp = r.data.hp; role.mp = r.data.mp;
+            if (r.data.petMana != null) role.petMana = r.data.petMana;
+            RefreshHud();
             if (!string.IsNullOrEmpty(r.data.msg)) toast.Show(r.data.msg);
         }
 
@@ -385,14 +390,18 @@ namespace GuiQin
         }
 
         // 世界地图点名直达，服务端确认目的地后切图。
-        async void GoWorld(string id, string escort = null)
+        async void GoWorld(string id, string escort = null, Action onArrival = null)
         {
             MapDef d; if (!GameData.Maps.TryGetValue(id, out d) || !entered) return;
             if (map != null && id == map.Id) { toast.Show("你已经在" + d.name); return; }
             Stop();
-            var r = await net.Teleport(id, escort);
+            var backend = net; var current = role;
+            var r = await backend.Teleport(id, escort);
+            if (!entered || net != backend || role != current) return;
             if (!r.Ok || !r.data.ok) { toast.Show(r.Ok ? (r.data.msg ?? "现在不能传送") : r.msg); return; }
-            LoadMap(r.data.map, StageAt(r.data.map, r.data.x, r.data.y)); toast.Show("传送到 " + d.name);
+            LoadMap(r.data.map, StageAt(r.data.map, r.data.x, r.data.y));
+            if (onArrival != null && map.Id == id) onArrival();
+            else toast.Show("传送到 " + map.Def.name);
             if (escort == GuiQin.Tower.ZiyinService.Guard) await RefreshBag();
         }
 
@@ -762,14 +771,14 @@ namespace GuiQin
             }
         }
 
-        // 任务目标：目标在本图就是那个人；不在本图，指向通往那张图的传送阵
+        // 刷新标记时只查本图人物。跨图找人由「前往目标」直达，采集和战斗仍标记传送阵。
         Actor QuestTarget()
         {
             var q = Cur; if (q == null || map == null) return null;
             if (q.IsSectGate) return list.Find(x => x.Kind == ActorKind.Npc &&
                 (x.Id == "dao_menzhu" || x.Id == "taixu_mo") && x.gameObject.activeSelf);
             Actor a = q.IsTalk ? list.Find(x => x.Kind == ActorKind.Npc && x.Id == q.npc && x.gameObject.activeSelf) : list.Find(x => x.Sb == role.step);
-            return a ?? HopTo(q.map);
+            return a != null || q.type == "talk" ? a : HopTo(q.map);
         }
 
         Actor HopTo(string target)
@@ -815,52 +824,40 @@ namespace GuiQin
         void OpenQuestDetails()
         {
             if (ModalOpen || dialog.Visible || battle != null || !entered) return;
-            var quest = Cur;
-            if (quest == null)
-            {
-                modal.Open("任务详情", "当前没有可追踪的主线任务。", new ModalUi.Btn("返回", null));
-                return;
-            }
-
-            var lines = new List<string>();
-            if (!string.IsNullOrEmpty(quest.chapter)) lines.Add("<color=#ffd56a>" + quest.chapter + "</color>");
-            if (!string.IsNullOrEmpty(quest.summary)) lines.Add(quest.summary);
-            lines.Add("目标：" + quest.goal);
-            if (quest.type == "kill") lines.Add("进度：" + Mathf.Min(role.cnt, quest.n) + " / " + quest.n);
-            if (quest.map != null && GameData.Maps.TryGetValue(quest.map, out var destination))
-                lines.Add("地点：" + destination.name);
-
-            var reward = quest;
-            for (int step = role.step + 1; !reward.last && quest.qid != null; step++)
-            {
-                var next = StoryBeats.At(step);
-                if (next == null || next.qid != quest.qid) break;
-                reward = next;
-            }
-            var rewards = new List<string>();
-            if (reward.exp > 0) rewards.Add("经验 +" + reward.exp);
-            if (reward.coin > 0) rewards.Add("银两 +" + reward.coin);
-            foreach (var item in reward.items)
-                rewards.Add(((string)GameData.Raw["items"][item.Key]?["name"] ?? item.Key) + " ×" + item.Value);
-            if (rewards.Count > 0) lines.Add("完成奖励：" + string.Join("、", rewards));
-
-            modal.Open(quest.title, string.Join("\n\n", lines),
-                new ModalUi.Btn("前往目标", QuestGo, true), new ModalUi.Btn("返回", null));
+            modal.OpenQuest(Cur, role.step, role.cnt, QuestGo);
         }
 
         void QuestGo()
         {
             if (ModalOpen || dialog.Visible || battle != null || !entered) return;
-            var t = QuestTarget();
-            if (t == null && Cur?.IsSectGate == true)
+            var q = Cur; if (q == null || map == null) return;
+            SetWander(false);
+            void Approach(Actor target)
             {
-                modal.Open(Cur.title, Cur.summary,
-                    new ModalUi.Btn("去太虚之林·道家", () => GoWorld("taixuforest"), true),
-                    new ModalUi.Btn("去太虚之峰·墨家", () => GoWorld("taixupeak")));
+                if (target == null) { Stop(); toast.Show("找不到任务人物"); return; }
+                GoTalk(target); toast.Show("自动寻路：" + target.DisplayName);
+            }
+            void TravelToNpc(string dest)
+            {
+                if (string.IsNullOrEmpty(dest) || !GameData.Maps.ContainsKey(dest))
+                { Stop(); toast.Show("找不到任务地点"); return; }
+                GoWorld(dest, onArrival: () =>
+                {
+                    // 切图后再找新场景中的人物，等待期间任务改变则不继续走。
+                    if (Cur == q && battle == null && !dialog.Visible && !ModalOpen) Approach(QuestTarget());
+                });
+            }
+            if (q.type == "talk" && q.map != map.Id) { TravelToNpc(q.map); return; }
+            var t = QuestTarget();
+            if (t == null && q.IsSectGate)
+            {
+                modal.Open(q.title, q.summary,
+                    new ModalUi.Btn("去太虚之林·道家", () => TravelToNpc("taixuforest"), true),
+                    new ModalUi.Btn("去太虚之峰·墨家", () => TravelToNpc("taixupeak")));
                 return;
             }
-            if (t == null) t = list.Find(a => a.Kind == ActorKind.Portal);
-            if (t != null) { GoTalk(t); toast.Show("自动寻路：" + t.DisplayName); }
+            if (t == null && q.type != "talk") t = list.Find(a => a.Kind == ActorKind.Portal);
+            if (t != null || q.type == "talk") Approach(t);
         }
 
         // NPC 功能：商店 / 铁匠 / 休息 / 门派 / 玄兵塔。竞技场（要和别的玩家实时对战）、神兽使者、技能修炼还没做
