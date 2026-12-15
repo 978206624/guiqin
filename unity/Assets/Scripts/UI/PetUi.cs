@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace GuiQin
 {
-    // 宠物面板（属性 / 技能 / 图鉴 + 左侧已拥有宠物切换出战）和神兽使者（用神兽之魂兑换神兽、办神兽祭）。对应网页版 openPet / openEnvoy。
+    // 宠物面板（属性 / 资质 / 技能 / 列表，独立图鉴）和神兽使者（用神兽之魂兑换神兽、办神兽祭）。对应网页版 openPet / openEnvoy。
     // 面板里所有动作都走后端（pet.use / pet.exch / pet.rite / pet.gift），这里只负责画。
     public class PetUi
     {
@@ -28,20 +28,18 @@ namespace GuiQin
             getRole = role; this.run = run; this.toast = toast;
             var dim = Ui.Box("petUi", parent, WebUi.Dim); root = dim.gameObject;
             Ui.Anchor(dim.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var panel = WebUi.Panel("box", dim.transform); box = panel.rectTransform;
+            var panel = Ui.Box("box", dim.transform, Color.white); box = panel.rectTransform;
             WebUi.At(box, 24, 110, 672, 1060);
             root.SetActive(false);
         }
 
-        public void Open() { mode = Mode.Pet; tab = "attr"; sel = PetService.ActiveId(getRole()); root.SetActive(true); Draw(); }
+        public void Open() { mode = Mode.Pet; catalog = false; skill = 0; listOffset = 0; tab = "attr"; sel = PetService.ActiveId(getRole()); root.SetActive(true); Draw(); }
         public void OpenEnvoy() { mode = Mode.Envoy; root.SetActive(true); Draw(); }
         public void Close() { root.SetActive(false); }
 
         // ---------------- 小工具 ----------------
         static JToken Quality(int q) { return GameData.Raw["petQuality"][q.ToString()]; }
         static Color QColor(int q) { return WebUi.C((string)Quality(q)["color"]); }
-        static string Hex(Color c) { return "#" + ColorUtility.ToHtmlStringRGB(c); }
-        static string Stars(int n, Color c) { return "<color=" + Hex(c) + ">" + new string('★', n) + "</color><color=#ffffff33>" + new string('★', 5 - n) + "</color>"; }
         static string Show(JToken dx) { var s = dx["show"] != null ? (string)dx["show"] : null; return s != null && Art.Has(s) ? s : (string)dx["sprite"]; }
 
         Text T(string text, int size, float x, float y, float w, float h, Color? color = null, TextAnchor a = TextAnchor.UpperLeft)
@@ -69,14 +67,21 @@ namespace GuiQin
             b.GetComponentInChildren<Text>().color = WebUi.Light; return b;
         }
 
-        void Clear() { for (int i = box.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(box.GetChild(i).gameObject); }
+        void Clear() { for (int i = box.childCount - 1; i >= 0; i--) { var child = box.GetChild(i).gameObject; child.SetActive(false); UnityEngine.Object.Destroy(child); } }
 
         async void Do(string cmd, string id)
         {
             if (busy) return; busy = true;
             try { string msg = await run(cmd, id); if (!string.IsNullOrEmpty(msg)) toast(msg); }
             finally { busy = false; }
-            if (Visible) Draw();
+            if (Visible)
+            {
+                if (cmd == PetCmd.Gift && getRole()?.ssGift == true)
+                {
+                    sel = PetService.ActiveId(getRole()); skill = 0;
+                }
+                Draw();
+            }
         }
 
         void Header(string title)
@@ -86,128 +91,273 @@ namespace GuiQin
             var close = WebUi.Close(box, Close); WebUi.At((RectTransform)close.transform, 618, 12, 40, 40);
         }
 
-        void Draw() { Clear(); if (mode == Mode.Envoy) DrawEnvoy(); else DrawPet(); }
+        void Draw()
+        {
+            Clear();
+            bool envoy = mode == Mode.Envoy;
+            WebUi.Dress(box.GetComponent<Image>(), envoy ? WebUi.Purple : Cream,
+                envoy ? WebUi.C("#140d24") : Cream, envoy ? WebUi.Gold : Color.clear, 12);
+            if (envoy) DrawEnvoy(); else DrawPet();
+        }
 
-        // ---------------- 宠物面板 ----------------
+        // 仅“设为出战”提交 pet.use；浏览和图鉴各有自己的选中项。
+        bool catalog;
+        string preview;
+        int skill;
+        float listOffset, dexOffset;
+        static Color Ink => WebUi.C("#713718");
+        static Color Tea => WebUi.C("#915534");
+        static Color Leaf => WebUi.C("#477724");
+        static Color Orange => WebUi.C("#b74912");
+        static Color Cream => WebUi.C("#fff4e4");
+        static Color Peach => WebUi.C("#f9dfc5");
+        static Color Chosen => WebUi.C("#ffbc77");
+
+        Text Line(string label, float x, float y, float w, float h, int size = 24,
+            Color? color = null, TextAnchor align = TextAnchor.MiddleLeft, Transform parent = null)
+        {
+            var t = Ui.Label("label", parent ?? box, label ?? "", size, color ?? Ink, align);
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = Math.Min(17, size);
+            t.resizeTextMaxSize = size;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            WebUi.At(t.rectTransform, x, y, w, h);
+            return t;
+        }
+
+        void Tile(float x, float y, float w, float h, Color color, int round = 12, Transform parent = null)
+        {
+            var tile = WebUi.Gradient("tile", parent ?? box, color, color, round);
+            WebUi.At(tile.rectTransform, x, y, w, h);
+        }
+
+        Button Key(string text, float x, float y, float w, float h, Action click, bool on = false,
+            int size = 24, Transform parent = null)
+        {
+            var b = Ui.Btn("key_" + text, parent ?? box, text, size, Color.clear, () => { if (!busy) click(); });
+            var bg = on ? Chosen : Peach;
+            WebUi.Dress(b.image, bg, bg, Color.clear, 14);
+            b.GetComponentInChildren<Text>().color = Ink;
+            WebUi.At((RectTransform)b.transform, x, y, w, h);
+            return b;
+        }
+
+        void Portrait(JToken dx)
+        {
+            void Oval(float x, float y, float w, float h, string tint)
+            {
+                var im = Ui.Box("halo", box, WebUi.C(tint));
+                im.sprite = WebUi.Circle(); im.raycastTarget = false;
+                WebUi.At(im.rectTransform, x, y, w, h);
+            }
+            Oval(201, 77, 270, 270, "#dcebe1");
+            Oval(211, 87, 250, 250, "#edf3e8");
+            Oval(209, 301, 254, 28, "#91553422");
+            Oval(239, 305, 194, 19, "#91553429");
+            Pic(Show(dx), 158, 71, 356, 260);
+        }
+
         void DrawPet()
         {
-            var role = getRole(); string act = PetService.ActiveId(role);
-            Header("宠物");
-            // 左侧：已拥有的宠物，点一下切换出战
-            var owned = PetService.AllIds().Where(id => PetService.Owned(role, id)).ToList();
-            for (int i = 0; i < owned.Count; i++)
+            var role = getRole();
+            if (role == null) { Close(); return; }
+            string active = PetService.ActiveId(role);
+            var all = PetService.AllIds();
+            var owned = all.Where(id => PetService.Owned(role, id)).ToList();
+            if (!owned.Contains(sel)) sel = active ?? owned.FirstOrDefault();
+            Key("‹", 16, 10, 72, 60, () => { if (catalog) { catalog = false; Draw(); } else Close(); }, false, 42);
+            Line(catalog ? "宠物图鉴" : "宠物", 176, 6, 320, 66, 38, Ink, TextAnchor.MiddleCenter);
+            if (catalog)
             {
-                string id = owned[i]; var dx = PetService.Dex(id); var qc = QColor((int)dx["q"]); bool on = id == act;
-                var chip = B("", 18, 14, 80 + i * 106, 112, 98, on ? WebUi.C("#8a5a14") : WebUi.C("#3b2a5c"), on ? WebUi.C("#5a3a0c") : WebUi.C("#1d1433"), () => { if (on) { sel = id; Draw(); } else Do(PetCmd.Use, id); }, on);
-                var pic = Pic(Show(dx), 14 + 16, 80 + i * 106 + 4, 80, 60);
-                T((string)dx["name"], 16, 14, 80 + i * 106 + 66, 112, 24, qc, TextAnchor.MiddleCenter);
-                if (on) T("出战", 13, 14 + 70, 80 + i * 106 + 4, 40, 20, WebUi.Amber, TextAnchor.MiddleCenter);
+                Line(owned.Count + " / " + all.Count, 512, 10, 136, 60, 24, Leaf, TextAnchor.MiddleRight);
+                DrawCatalog(role, all);
+                return;
             }
-            // 右侧：当前选中的宠物（默认出战的那只）
-            if (!owned.Contains(sel)) sel = act;
-            if (act == null) T("完成主线「雨后无名」，与村长告别后，玄晶天狐将加入队伍。", 20, 150, 160, 480, 120, WebUi.Amber);
-            else DrawMain(role, act);
-            if (!role.ssGift) Tone("领取神兽体验福利", 18, 14, 80 + owned.Count * 106 + 10, 112, 64, true, () => Do(PetCmd.Gift, null));
-        }
-
-        void DrawMain(RoleState role, string id)
-        {
-            var dx = PetService.Dex(id); int q = (int)dx["q"]; var qc = QColor(q); var s = PetService.Stats(role, id); var bd = PetService.BondOf(role);
-            Pic(Show(dx), 150, 76, 170, 200);
-            var name = T((string)dx["name"] + "  <size=16><color=" + Hex(qc) + ">【" + (string)Quality(q)["name"] + "】</color></size>", 30, 332, 80, 330, 40, WebUi.Light); WebUi.Title(name); name.color = WebUi.Light;
-            T(Stars((int)Quality(q)["stars"], qc) + "　" + (string)dx["kind"], 17, 332, 124, 330, 28);
-            T("等级 <color=#ffd56a>" + role.lv + "</color>（随主人成长）", 17, 332, 156, 330, 28);
-            T("亲密度 · <color=#ffd9a0>" + bd.name + "</color>　" + bd.n + (bd.to > 0 ? " / " + bd.to : ""), 15, 332, 190, 330, 24, WebUi.Muted);
-            var back = WebUi.Gradient("bondBack", box, WebUi.C("#1a0f14"), WebUi.C("#1a0f14"), 5); WebUi.At(back.rectTransform, 332, 218, 320, 10);
-            float pct = bd.to > 0 ? Mathf.Clamp01((bd.n - bd.from) / (float)(bd.to - bd.from)) : 1f;
-            var fill = WebUi.Gradient("bondFill", box, WebUi.C("#fff0b8"), WebUi.C("#e2b04a"), 5); WebUi.At(fill.rectTransform, 332, 218, Mathf.Max(10f, 320f * pct), 10);
-
-            string[][] tabs = { new[] { "attr", "属性" }, new[] { "skill", "技能" }, new[] { "dex", "图鉴" } };
-            for (int i = 0; i < tabs.Length; i++)
+            Key("图鉴", 528, 10, 128, 60, () => { catalog = true; preview = sel ?? all.FirstOrDefault(); dexOffset = 0; Draw(); });
+            var dx = PetService.Dex(sel);
+            if (dx != null)
             {
-                string t = tabs[i][0]; bool on = tab == t;
-                B(tabs[i][1], 20, 140 + i * 172, 290, 160, 48, on ? WebUi.C("#8a5a14") : WebUi.C("#3b2a5c"), on ? WebUi.C("#5a3a0c") : WebUi.C("#1d1433"), () => { tab = t; Draw(); }, on);
-            }
-            if (tab == "attr") DrawAttr(role, id, dx, s, bd);
-            else if (tab == "skill") DrawSkills(dx, s, bd);
-            else DrawDex(role);
-        }
-
-        void DrawAttr(RoleState role, string id, JToken dx, PetStats s, BondInfo bd)
-        {
-            var b = GameData.Raw["base"]; var g = GameData.Raw["grow"]; var m = PetService.Mult(id); int L = role.lv; float kb = 1f + bd.bonus;
-            Func<string, string, float, string> note = (k, mk, kk) => "(基础 " + Mathf.Round((float)b[k] * (float)m[mk]) + " + 成长 " + Mathf.Round((float)g[k] * L * (float)m[mk]) + ")" + (bd.i > 0 && kk > 1f ? "  <color=#ffd9a0>× 亲密 " + kb.ToString("0.00") + "</color>" : "");
-            var rows = new[] { new object[] { "气血", s.maxHp, note("hp", "hp", kb) }, new object[] { "法力", s.maxMp, "（基础 60 + 等级 × 4）" }, new object[] { "攻击", s.atk, note("atk", "atk", kb) }, new object[] { "防御", s.def, note("def", "def", 1f) }, new object[] { "速度", s.spd, note("spd", "spd", 1f) } };
-            for (int i = 0; i < rows.Length; i++)
-            {
-                float y = 362 + i * 49;
-                var bg = WebUi.Gradient("row", box, WebUi.C("#22183a"), WebUi.C("#120c20"), 8); WebUi.At(bg.rectTransform, 140, y, 518, 44);
-                T((string)rows[i][0], 20, 156, y, 70, 44, WebUi.Light, TextAnchor.MiddleLeft);
-                T(rows[i][1].ToString(), 24, 226, y, 100, 44, WebUi.Amber, TextAnchor.MiddleLeft);
-                T((string)rows[i][2], 14, 326, y, 330, 44, WebUi.Muted, TextAnchor.MiddleLeft);
-            }
-            var T5 = (JArray)GameData.Raw["bondTiers"];
-            for (int i = 0; i < T5.Count; i++)
-            {
-                float x = 140 + i * 105; bool on = i <= bd.i;
-                var c = WebUi.Gradient("tier", box, on ? WebUi.C("#8a5a14") : WebUi.C("#22183a"), on ? WebUi.C("#5a3a0c") : WebUi.C("#120c20"), 8); WebUi.At(c.rectTransform, x, 620, 98, 66);
-                T((string)T5[i]["name"], 16, x, 624, 98, 28, on ? WebUi.Light : WebUi.Muted, TextAnchor.MiddleCenter);
-                T(i == 0 ? "初始" : "≥ " + (int)T5[i]["at"] + " 战 · +" + i * 3 + "%", 12, x, 652, 98, 28, WebUi.Muted, TextAnchor.MiddleCenter);
-            }
-            T((string)dx["name"] + "的属性取主人裸属性的一部分，随等级成长；每打赢一场战斗亲密度 +1，亲密度升档后气血和攻击提高。", 15, 140, 708, 518, 80, WebUi.Muted);
-        }
-
-        void DrawSkills(JToken dx, PetStats s, BondInfo bd)
-        {
-            var items = new List<string[]>();     // {图标字, 名字, 副标题, 说明}
-            if (dx["ss"] != null && (bool)dx["ss"])
-            {
-                foreach (var a in dx["act"].Where(a => (string)a[0] != "ss_hit"))
-                {
-                    string skill = (string)a[0];
-                    var x = GameData.Raw["skills"][skill];
-                    int mana = PetService.ManaCost(skill, (int?)x["mp"] ?? 0);
-                    items.Add(new[] { ((string)x["name"]).Substring(0, 1), (string)x["name"], "主动 · 法力 " + mana + (x["cd"] != null ? " · 冷却 " + (int)x["cd"] + " 回合" : ""), (string)x["des"] });
-                }
-                if (dx["pasList"] != null) foreach (var a in dx["pasList"]) items.Add(new[] { ((string)a[0]).Substring(0, 1), (string)a[0], "被动", (string)a[1] });
+                Portrait(dx);
+                Line((string)dx["name"], 26, 330, 227, 58, 32);
+                Line((string)dx["kind"] + "  Lv." + role.lv, 254, 330, 230, 58, 20, Tea);
+                if (sel == active) Line("已出战", 486, 330, 158, 58, 25, Leaf, TextAnchor.MiddleRight);
+                else Key("设为出战", 488, 327, 162, 60, () => Do(PetCmd.Use, sel), true);
             }
             else
             {
-                var fire = Battle.BattleFactory.Skills["foxfire"];
-                items.Add(new[] { "火", fire.name, "主动 · 法力 " + PetService.ManaCost("foxfire", (int)fire.mp), fire.desc });
-                if (dx["pasList"] != null) foreach (var a in dx["pasList"]) items.Add(new[] { ((string)a[0]).Substring(0, 1), (string)a[0], "天生 · 被动", (string)a[1] });
+                Line("还没有同行的宠物", 26, 140, 620, 60, 32, Ink, TextAnchor.MiddleCenter);
+                Line("完成「雨后无名」，向村长告别后，玄晶天狐就会加入。", 52, 206, 568, 90, 23, Tea, TextAnchor.MiddleCenter);
             }
-            float y0 = 362;
-            for (int i = 0; i < items.Count && i < 5; i++)
+            string[] ids = { "attr", "growth", "skill", "list" }, names = { "属性", "资质", "技能", "列表" };
+            Tile(16, 396, 640, 72, Peach);
+            for (int i = 0; i < ids.Length; i++)
             {
-                float y = y0 + i * 124;
-                var bg = WebUi.Gradient("skill", box, WebUi.C("#22183a"), WebUi.C("#120c20"), 8); WebUi.At(bg.rectTransform, 140, y, 518, 116);
-                var ico = WebUi.Gradient("ico", box, WebUi.C("#8a5a14"), WebUi.C("#5a3a0c"), 24); WebUi.At(ico.rectTransform, 154, y + 30, 54, 54);
-                T(items[i][0], 26, 154, y + 30, 54, 54, WebUi.Light, TextAnchor.MiddleCenter);
-                T(items[i][1] + "  <size=14><color=#a99db4>" + items[i][2] + "</color></size>", 20, 222, y + 8, 430, 28, WebUi.Amber);
-                T(items[i][3], 14, 222, y + 38, 430, 74, WebUi.Text);
+                string page = ids[i];
+                Key(names[i], 21 + 158*i, 401, 156, 62, () => { tab = page; Draw(); }, tab == page, 27);
             }
-            T("开启自动后优先使用技能，法力不足或无可用技能时普攻。", 14, 140, y0 + Mathf.Min(items.Count, 5) * 124 + 4, 518, 30, WebUi.Muted);
+            if (tab == "list") DrawList(owned, active);
+            else if (dx == null) Line(tab == "skill" ? "宠物加入后可查看技能" : "前往图鉴，查看宠物与获取方式", 24, 622, 624, 90, 25, Tea, TextAnchor.MiddleCenter);
+            else if (tab == "skill") DrawSkills(dx);
+            else if (tab == "growth") DrawGrowth(dx);
+            else DrawStats(role, dx);
+            if (!role.ssGift && (tab == "list" || dx == null))
+                Key("领取神兽体验福利", 116, 970, 440, 66, () => Do(PetCmd.Gift, null), true);
         }
 
-        void DrawDex(RoleState role)
+        void DrawStats(RoleState role, JToken dx)
         {
-            var ids = PetService.AllIds();
+            var s = PetService.Stats(role, sel);
+            var bond = PetService.BondOf(role);
+            Line("亲密度 · " + bond.name, 32, 490, 392, 52, 28);
+            Line(bond.n + (bond.to > 0 ? " / " + bond.to : "  已满阶"), 406, 490, 230, 52, 24, Leaf, TextAnchor.MiddleRight);
+            float pct = bond.to > 0 ? Mathf.Clamp01((bond.n-bond.from)/(float)(bond.to-bond.from)) : 1f;
+            Tile(32, 552, 608, 16, Peach, 8);
+            if (pct > 0) Tile(32, 552, 608*pct, 16, WebUi.C("#86ab36"), 8);
+            Line("出战获胜 +1 · 全宠共享 · 气血与双攻 +" + (bond.i*3) + "%", 32, 576, 608, 52, 21, Tea);
+            string[] labels = { "气血上限", "法力", "物攻", "法攻", "物防", "法防", "速度", "品质" };
+            string[] values = { s.maxHp.ToString(), PetService.CurrentMana(role, sel) + "/" + s.maxMp, s.atk.ToString(),
+                s.matk.ToString(), s.def.ToString(), s.mdef.ToString(), s.spd.ToString(), (string)Quality((int)dx["q"])["name"] };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                float x = 24 + (i%2)*318, y = 642 + i/2*96;
+                Tile(x, y, 306, 82, WebUi.C("#fbe7d2"));
+                Line(labels[i], x+17, y, 120, 82, 23, Tea);
+                Line(values[i], x+134, y, 155, 82, 27, Orange, TextAnchor.MiddleRight);
+            }
+        }
+
+        void DrawGrowth(JToken dx)
+        {
+            var grow = GameData.Raw["grow"]; var mult = PetService.Mult(sel);
+            Line("属性", 32, 481, 142, 53);
+            Line("成长倍率", 194, 481, 170, 53, 23, Tea, TextAnchor.MiddleCenter);
+            Line("每级基础增量", 390, 481, 242, 53, 23, Tea, TextAnchor.MiddleRight);
+            string[] labels = { "气血", "法力", "物攻", "法攻", "物防", "法防", "速度" };
+            string[] keys = { "hp", "mp", "atk", "matk", "def", "mdef", "spd" };
+            string[] factors = { "hp", null, "atk", "atk", "def", "def", "spd" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                float y = 536 + 56*i;
+                float k = factors[i] == null ? 1f : (float?)mult[factors[i]] ?? 1f;
+                float add = factors[i] == null ? PetService.MaxMana(2)-PetService.MaxMana(1) : (float)grow[keys[i]] * k;
+                Tile(32, y, 608, 2, Peach, 0);
+                Line(labels[i], 32, y, 142, 56);
+                Line(factors[i] == null ? "固定" : "× " + k.ToString("0.##"), 194, y, 170, 56, 24, Tea, TextAnchor.MiddleCenter);
+                Line("+" + add.ToString("0.##"), 390, y, 242, 56, 26, Leaf, TextAnchor.MiddleRight);
+            }
+            string source = dx["mult"] == null ? "灵兽通用倍率" : "本神兽倍率";
+            Line("随主人升级，按主人基础成长 × " + source + "计算。法力全宠固定成长。以上未计亲密度与取整，资质不可单独培养。",
+                32, 937, 608, 106, 21, Tea);
+        }
+
+        void DrawSkills(JToken dx)
+        {
+            var entries = new List<(string name, string cost, string desc, bool passive)>();
+            void Active(string id)
+            {
+                if (string.IsNullOrEmpty(id) || id == "ss_hit" || id == "bite") return;
+                var data = GameData.Raw["skills"][id]; if (data == null) return;
+                int mp = PetService.ManaCost(id, (int?)data["mp"] ?? 0);
+                int cd = (int?)data["cd"] ?? 0;
+                entries.Add(((string)data["name"], "主动 · " + mp + " 法力" + (cd > 0 ? " · 冷却 " + cd + " 回合" : ""),
+                    (string)data["desc"] ?? (string)data["des"] ?? "", false));
+            }
+            if (dx["act"] != null) foreach (var a in dx["act"]) Active((string)a[0]);
+            else if (dx["skills"] != null) foreach (var a in dx["skills"]) Active((string)a);
+            if (dx["pasList"] != null) foreach (var a in dx["pasList"]) entries.Add(((string)a[0], "天生 · 被动", (string)a[1], true));
+            skill = Mathf.Clamp(skill, 0, Math.Max(0, entries.Count-1));
+            int start = skill / 8 * 8;
+            for (int i = 0; i < 8; i++)
+            {
+                int index = start+i;
+                float x = 24+i%4*158, y = 496+i/4*154;
+                if (index >= entries.Count) { Tile(x, y, 148, 144, WebUi.C("#f6e4d1")); continue; }
+                var e = entries[index];
+                Key("", x, y, 148, 144, () => { skill = index; Draw(); }, index == skill);
+                var seal = Ui.Box("seal", box, e.passive ? WebUi.C("#c45a38") : WebUi.C("#dc7731"));
+                seal.sprite = WebUi.Circle(); seal.raycastTarget = false; WebUi.At(seal.rectTransform, x+34, y+10, 80, 80);
+                // 狐火与复生直接截取各自特效的一帧，不在每次点击时创建 Sprite。
+                var texture = sel == "fox" ? Art.Tex(e.passive ? "fx_revive" : "fx_foxfire_ground") : null;
+                if (texture != null)
+                {
+                    var icon = Ui.Rect("effect", box).gameObject.AddComponent<RawImage>();
+                    icon.raycastTarget = false;
+                    icon.texture = texture;
+                    icon.uvRect = e.passive ? new Rect(.75f,.5f,.25f,.5f) : new Rect(2f/6,0,1f/6,1);
+                    WebUi.At(icon.rectTransform, x+34, y+9, 80, 80);
+                }
+                else Line(e.name.Substring(0,1), x+34, y+10, 80, 80, 43, Cream, TextAnchor.MiddleCenter);
+                Line(e.name, x+4, y+92, 140, 45, 22, Ink, TextAnchor.MiddleCenter);
+            }
+            if (entries.Count == 0) { Line("暂无技能", 32, 848, 608, 64, 26, Tea, TextAnchor.MiddleCenter); return; }
+            var selected = entries[skill];
+            Line(selected.name, 32, 808, 260, 52, 29);
+            Line(selected.cost, 287, 808, 350, 52, 21, Tea, TextAnchor.MiddleRight);
+            Tile(32, 865, 608, 2, Peach, 0);
+            Line(selected.desc, 32, 875, 608, entries.Count > 8 ? 90 : 150, 23);
+            if (entries.Count > 8)
+            {
+                if (start > 0) Key("上一页", 32, 976, 180, 62, () => { skill = start-8; Draw(); });
+                Line((start/8+1) + " / " + ((entries.Count+7)/8), 234, 976, 204, 62, 21, Tea, TextAnchor.MiddleCenter);
+                if (start+8 < entries.Count) Key("下一页", 460, 976, 180, 62, () => { skill = start+8; Draw(); });
+            }
+        }
+
+        RectTransform Scroll(float y, float height, float length, bool dex)
+        {
+            var view = Ui.Box("viewport", box, Color.clear);
+            WebUi.At(view.rectTransform, 24, y, 624, height);
+            view.gameObject.AddComponent<RectMask2D>();
+            var scroll = view.gameObject.AddComponent<ScrollRect>();
+            var content = Ui.Rect("content", view.transform);
+            content.pivot = Vector2.up;
+            WebUi.At(content, 0, 0, 624, Math.Max(height, length));
+            content.anchoredPosition = new Vector2(0, Mathf.Clamp(dex ? dexOffset : listOffset, 0, Math.Max(0, length-height)));
+            scroll.viewport = view.rectTransform; scroll.content = content; scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 40;
+            scroll.onValueChanged.AddListener(_ => {
+                if (dex) dexOffset = content.anchoredPosition.y;
+                else listOffset = content.anchoredPosition.y;
+            });
+            return content;
+        }
+
+        void DrawList(List<string> ids, string active)
+        {
+            if (ids.Count == 0) { Line("还没有宠物", 24, 600, 624, 72, 26, Tea, TextAnchor.MiddleCenter); return; }
+            var parent = Scroll(486, getRole().ssGift ? 548 : 460, ids.Count*118, false);
             for (int i = 0; i < ids.Count; i++)
             {
-                string id = ids[i]; var dx = PetService.Dex(id); bool own = PetService.Owned(role, id), on = id == sel; var qc = QColor((int)dx["q"]);
-                float x = 140 + (i % 4) * 132, y = 360 + (i / 4) * 126;
-                var cell = B("", 14, x, y, 122, 118, on ? WebUi.C("#8a5a14") : WebUi.C("#22183a"), on ? WebUi.C("#5a3a0c") : WebUi.C("#120c20"), () => { sel = id; Draw(); }, on);
-                var pic = Pic(Show(dx), x + 11, y + 6, 100, 78); if (!own) pic.color = new Color(0, 0, 0, 0.75f);
-                T(own ? (string)dx["name"] : "？？？", 15, x, y + 88, 122, 24, own ? qc : WebUi.Muted, TextAnchor.MiddleCenter);
+                string id = ids[i]; var dx = PetService.Dex(id); float y = i*118;
+                Key("", 0, y, 624, 108, () => { sel = id; skill = 0; Draw(); }, id == sel, 22, parent);
+                var im = WebUi.Icon("portrait", parent, Show(dx)); WebUi.At(im.rectTransform, 12, y+5, 110, 98);
+                Line((string)dx["name"], 136, y+5, 300, 54, 27, Ink, TextAnchor.MiddleLeft, parent);
+                Line((string)dx["kind"], 136, y+57, 350, 43, 20, Tea, TextAnchor.MiddleLeft, parent);
+                Line(id == active ? "已出战" : id == sel ? "当前查看" : "查看", 446, y, 156, 108, 23, id == active ? Leaf : Tea, TextAnchor.MiddleRight, parent);
             }
-            int rows = (ids.Count + 3) / 4; float dy = 360 + rows * 126 + 6;
-            var d = PetService.Dex(sel); int q = (int)d["q"]; bool owns = PetService.Owned(role, sel);
-            T((string)d["name"] + "  <size=15><color=" + Hex(QColor(q)) + ">【" + (string)Quality(q)["name"] + "】</color></size>　" + Stars((int)Quality(q)["stars"], QColor(q)), 20, 140, dy, 518, 30, WebUi.Amber);
-            T((string)d["kind"] + "\n" + (string)d["desc"], 15, 140, dy + 32, 518, 84);
-            string how = owns ? "<color=#8ff08a>已拥有</color>　" + (PetService.IsSs(sel) ? "可在左侧切换出战。" : "完成「雨后无名」后同行。") : sel == "fox" ? "获得途径：完成主线「雨后无名」。" : "获得途径：" + (string)d["how"] + (PetService.IsSs(sel) ? "" : "（暂未开放）");
-            T(how, 15, 140, dy + 118, 518, 44, WebUi.Light);
-            T("已收集 " + ids.Count(i => PetService.Owned(role, i)) + " / " + ids.Count, 14, 140, dy + 164, 518, 24, WebUi.Muted);
+        }
+
+        void DrawCatalog(RoleState role, List<string> ids)
+        {
+            if (ids.Count == 0) return;
+            var pet = PetService.Dex(preview);
+            Portrait(pet);
+            Line((string)pet["name"], 28, 332, 300, 56, 30);
+            bool known = PetService.Owned(role, preview);
+            Line(known ? "已拥有" : "未获得", 394, 332, 244, 56, 24, known ? Leaf : Tea, TextAnchor.MiddleRight);
+            Line((string)pet["kind"] + " · " + (string)Quality((int)pet["q"])["name"] + "　" + (string)pet["desc"], 28, 392, 616, 98, 21);
+            string how = preview == "fox" ? "完成主线「雨后无名」" : (string)pet["how"] + (PetService.IsSs(preview) ? "" : "（暂未开放）");
+            Line("获得途径：" + how, 28, 492, 616, 64, 21, Tea);
+            var parent = Scroll(568, 466, (ids.Count+3)/4*150, true);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                string id = ids[i]; var dx = PetService.Dex(id); bool own = PetService.Owned(role, id);
+                float x = i%4*157, y = i/4*150;
+                Key("", x, y, 150, 142, () => { preview = id; Draw(); }, id == preview, 20, parent);
+                var pic = WebUi.Icon("dex", parent, Show(dx)); WebUi.At(pic.rectTransform, x+15, y+5, 120, 94);
+                if (!own) pic.color = new Color(.3f,.25f,.2f,.6f);
+                Line(own ? (string)dx["name"] : "？？？", x+4, y+99, 142, 40, 21, Ink, TextAnchor.MiddleCenter, parent);
+            }
         }
 
         // ---------------- 神兽使者 ----------------

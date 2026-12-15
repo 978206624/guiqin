@@ -325,7 +325,9 @@ namespace GuiQin
         // 宠物面板里的动作都发给后端，结果整包合进角色，再刷新外观 / HUD
         async System.Threading.Tasks.Task<string> PetRun(string cmd, string id)
         {
-            var r = await net.PetOp(cmd, id);
+            var owner = role; var backend = net;
+            var r = await backend.PetOp(cmd, id);
+            if (role != owner || net != backend || !entered) return null;
             if (!r.Ok) return r.msg;
             var d = r.data;
             role.petOwn = d.petOwn; role.petAct = d.petAct; role.bond = d.bond; role.ssGift = d.ssGift; role.coin = d.coin; if (d.bag != null) role.bag = d.bag;
