@@ -10,7 +10,7 @@ namespace GuiQin.Battle
 {
     // 战斗表现层：只负责“摆人 → 收指令 → 把指令交给服务端 → 播放服务端回传的事件 → 结算面板”。
     // 不做任何伤害 / 命中 / 暴击计算——这些全在服务端（BattleEngine）。
-    public class BattleController : MonoBehaviour
+    public partial class BattleController : MonoBehaviour
     {
         static Sprite[] soulWindupFrames, soulHitFrames;
         static readonly int[] GroundFireSequence = { 1, 2, 3, 2, 3, 2, 3, 2, 3, 4, 5 };
@@ -30,6 +30,7 @@ namespace GuiQin.Battle
             public float Tint, SpiritUntil, HoldUntil;
             public Sprite[] FrontPose;             // 敌方道家正侧面四帧，首帧兼作待机
             public PetAnim Pa;                       // 神兽逐帧动画（有图集的单位才有）
+            public bool? KangFlip;
         }
         class Fl { public Text T; public Vector3 World; public float Age, Life; }
 
@@ -428,7 +429,8 @@ namespace GuiQin.Battle
             BU actor = null; bool away = false;
             List<BU> attackTargets = null;
             string moFx = null;
-            bool foxfire = false;
+            bool foxfire = false, kang = false;
+            float kangSide = 1f;
             float groupScale = 0f;
             foreach (var e in evs)
             {
@@ -452,6 +454,21 @@ namespace GuiQin.Battle
                             if (!e.followUp && e.skill != "attack" && e.skill != "bite" && u != null && s != null) Banner(u.V.name + " · " + s.name, 0.9f);
                             string pseq = u != null && t0 != null ? PetSeqFor(u, e.skill) : null;
                             foxfire = e.skill == "foxfire";
+                            kang = offensive && e.skill == "ss_kl" && u.V.row == "pet" && u.V.sprite == "b_ss_1227" && u.Pa?.M.sheet == "bp_ss_1227" && LoadKang();
+                            if (kang)
+                            {
+                                attackTargets = new List<BU>();
+                                foreach (int id in e.ts)
+                                {
+                                    var victim = U(id);
+                                    if (victim != null && victim.V.side != u.V.side && !attackTargets.Contains(victim))
+                                        attackTargets.Add(victim);
+                                }
+                                groupScale = 1f;
+                                kangSide = t0.Pos.x >= u.Pos.x ? 1f : -1f;
+                                yield return KangCast(u, attackTargets);
+                                break;
+                            }
                             if (foxfire && !offensive) break;
                             if (pseq != null && !foxfire)
                             {
@@ -536,6 +553,13 @@ namespace GuiQin.Battle
                         if (u != null)
                         {
                             bool targeted = attackTargets != null && attackTargets.Contains(u);
+                            if (kang && targeted && e.skill == "ss_kl")
+                            {
+                                SetHp(u, e.hp);
+                                Float(u, (e.crit ? "暴击 " : "") + "-" + e.v, e.crit ? "crit" : e.v >= u.MaxHp * 0.25f ? "big" : "");
+                                StartCoroutine(KangHit(actor, u, e.crit, kangSide));
+                                break;
+                            }
                             // 连斩只有一个命中事件。前两斩只表现动作，第三斩沿用正常的扣血、飘字和击退。
                             if (targeted && moFx == "fx_mo_slash") yield return MoCombo(actor, u);
                             SetHp(u, e.hp);
@@ -601,7 +625,7 @@ namespace GuiQin.Battle
                 }
                 // 群攻在同一帧反馈，致死时等 die 开始淡出。吸收是目标回血，出手者吸血不计入目标。
                 if (grouped && (e.t == "miss" || e.t == "heal" || e.t == "die" || e.t == "hit" && e.hp > 0)
-                    && attackTargets.Remove(u) && attackTargets.Count == 0) yield return new WaitForSeconds(0.4f);
+                    && attackTargets.Remove(u) && attackTargets.Count == 0) yield return new WaitForSeconds(kang ? .8f : .4f);
             }
             if (away) { yield return Move(actor, actor.Home, 0.2f); }
             yield return new WaitForSeconds(0.1f);
@@ -878,6 +902,7 @@ namespace GuiQin.Battle
         {
             var p = u.Pa; List<float[]> s;
             if (p == null || !p.M.seq.TryGetValue(name, out s)) { if (onRel != null) onRel(); yield break; }
+            ResetKangFlip(u);
             int g = ++p.Gen; p.Playing = true;
             int rel = p.M.rel != null && p.M.rel.ContainsKey(name) ? p.M.rel[name] : -1;
             bool fired = false;
