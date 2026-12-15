@@ -25,13 +25,14 @@ namespace GuiQin.Pets
         public static bool Owned(RoleState r, string id)
         {
             var dx = Dex(id); if (dx == null) return false;
-            if (id == "fox" || (dx["own"] != null && (bool)dx["own"])) return true;
+            if (id == "fox") return !r.foxPending;
+            if (dx["own"] != null && (bool)dx["own"]) return true;
             return r.petOwn != null && r.petOwn.Contains(id);
         }
 
         public static string ActiveId(RoleState r)
         {
-            return !string.IsNullOrEmpty(r.petAct) && Dex(r.petAct) != null && Owned(r, r.petAct) ? r.petAct : "fox";
+            return !string.IsNullOrEmpty(r.petAct) && Dex(r.petAct) != null && Owned(r, r.petAct) ? r.petAct : (Owned(r, "fox") ? "fox" : null);
         }
 
         public static BondInfo BondOf(RoleState r)
@@ -60,7 +61,7 @@ namespace GuiQin.Pets
 
         public static int CurrentMana(RoleState role, string id)
         {
-            return role.petMana != null && role.petMana.TryGetValue(id, out int saved)
+            return id != null && role.petMana != null && role.petMana.TryGetValue(id, out int saved)
                 ? Math.Max(0, Math.Min(MaxMana(role.lv), saved)) : 0;
         }
 
@@ -132,7 +133,7 @@ namespace GuiQin.Pets
             if (role.ssGift) return Fail("福利已经领过了");
             role.ssGift = true;
             foreach (var id in AllIds()) if (IsSs(id) && !role.petOwn.Contains(id)) role.petOwn.Add(id);
-            if (ActiveId(role) == "fox") role.petAct = "ss_1227";
+            if (ActiveId(role) == null || ActiveId(role) == "fox") role.petAct = "ss_1227";
             return Ok("神兽体验福利：七只神兽已全部入队，可以在宠物面板切换出战");
         }
     }

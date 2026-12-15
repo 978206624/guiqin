@@ -19,7 +19,7 @@ namespace GuiQin.Battle
             {
                 // 掉落使用独立的随机序列，不受战斗内随机调用次数影响。
                 var rng = new Random(b.Seed ^ 0x5EEDB477);
-                role.bond++;                      // 亲密度：打赢一场 +1
+                if (eng.Pet != null) role.bond++;                      // 亲密度：打赢一场 +1
                 int exp = 0, coin = 0;
                 var drops = new List<string>();
                 foreach (var id in b.Stage.enemies)

@@ -83,7 +83,7 @@ namespace GuiQin.Inventory
             int amount = (int)Item(id)["mp"];
             string pet = PetService.ActiveId(role);
             int current = PetService.CurrentMana(role, pet);
-            int petAdd = Math.Min(amount, PetService.MaxMana(role.lv) - current);
+            int petAdd = pet == null ? 0 : Math.Min(amount, PetService.MaxMana(role.lv) - current);
             int playerAdd = Math.Min(amount - petAdd, Math.Max(0, Stats().maxMp - Mp));
             if (petAdd == 0 && playerAdd == 0) return Fail("人物和宠物法力已满");
 
@@ -188,7 +188,7 @@ namespace GuiQin.Inventory
             if (playerAdd > 0) role.mp += playerAdd;
             string pet = PetService.ActiveId(role);
             int current = PetService.CurrentMana(role, pet);
-            int petAdd = TakeMana(PetService.MaxMana(role.lv) - current);
+            int petAdd = pet == null ? 0 : TakeMana(PetService.MaxMana(role.lv) - current);
             if (petAdd > 0) PetService.SaveMana(role, pet, current + petAdd);
 
             if (playerAdd == 0 && petAdd == 0) return null;

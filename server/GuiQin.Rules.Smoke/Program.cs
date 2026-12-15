@@ -45,6 +45,7 @@ internal static class Program
             Console.Error.WriteLine("战斗输出与快照不一致：" + snapshot);
             return 1;
         }
+        VerifyStoryFox();
         VerifySectStory();
         VerifyQuestRoutes();
         VerifyRewardCapacity();
@@ -63,7 +64,7 @@ internal static class Program
 
     static void VerifyRewardCapacity()
     {
-        var role = new RoleState { id = "capacity", cls = "novice_f", lv = 20, bag = InventoryService.NewBag() };
+        var role = new RoleState { id = "capacity", foxPending = true, cls = "novice_f", lv = 20, bag = InventoryService.NewBag() };
         var quest = new QuestService(role);
         var inv = new InventoryService(role);
         // 使用真实物品填充到基础容量，不改生产数据或格数。
@@ -79,7 +80,7 @@ internal static class Program
         var first = quest.Current;
         int coins = role.coin;
         var denied = quest.Talk(first.npc);
-        if (denied.ok || denied.msg == null || role.step != 0 || role.coin != coins || role.exp != 0 ||
+        if (!role.foxPending || denied.ok || denied.msg == null || role.step != 0 || role.coin != coins || role.exp != 0 ||
             inv.ItemCount("hp_potion") != 1 || denied.items.Count != 0)
             throw new InvalidOperationException("满包交任务不得部分发奖或推进。");
         void FreeOne() => inv.Take(role.bag.items.Keys.First(id => id != "hp_potion" && id != "cloth_armor"), 1);
@@ -153,6 +154,32 @@ internal static class Program
         if (StoryBeats.Current(finished) != null || !StoryBeats.EndMessage.Contains(beats.Last().chapter))
             throw new InvalidOperationException("主线结束提示应引用最后一章。");
         Console.WriteLine("主线导航：对话、两派入门、采集、战斗、击杀、无路和末章提示通过。");
+    }
+
+    static void VerifyStoryFox()
+    {
+        RoleState Fresh() => new RoleState { foxPending = true, cls = "novice_f", lv = 1, bag = InventoryService.NewBag() };
+        RoleState Reload(RoleState r) => Newtonsoft.Json.JsonConvert.DeserializeObject<RoleState>(Newtonsoft.Json.JsonConvert.SerializeObject(r));
+        var role = Reload(Fresh());
+        var battle = BattleFactory.Create(role, GameData.Stages["boar"], Seed);
+        if (battle.Engine.Pet != null || battle.View.petSkills.Count != 0 || new PetService(role).Run(PetCmd.Use, "fox").ok)
+            throw new InvalidOperationException("建角后不能提前出战天狐。");
+        battle.Engine.RunRound(new BattleCmd { type = "auto" });
+        new InventoryService(role).ApplyEquippedPouchOnLoad();
+        var quest = new QuestService(role);
+        if (quest.Talk("wrong").ok || !role.foxPending || !quest.Talk("elder").foxJoined)
+            throw new InvalidOperationException("首次村长交付应招募天狐。");
+        role = Reload(role);
+        if (new QuestService(role).Talk("elder").foxJoined || role.petOwn.Count(x => x == "fox") != 1 ||
+            BattleFactory.Create(role, GameData.Stages["boar"], Seed).PetId != "fox")
+            throw new InvalidOperationException("重进或重复交付后的出战错误。");
+        var alt = Fresh();
+        new PetService(alt).Run(PetCmd.Gift, null);
+        if (alt.petAct != "ss_1227" || !new QuestService(alt).Talk("elder").foxJoined || alt.petAct != "ss_1227")
+            throw new InvalidOperationException("不能覆盖已有出战。");
+        var old = Newtonsoft.Json.JsonConvert.DeserializeObject<RoleState>("{}");
+        if (PetService.ActiveId(old) != "fox") throw new InvalidOperationException("旧存档应保留天狐。");
+        Console.WriteLine("天狐：无宠战斗、村长交付、重进防重、保留已有出战、旧档兼容通过。");
     }
 
     static void VerifySectStory()

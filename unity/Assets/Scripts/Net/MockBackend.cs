@@ -100,7 +100,7 @@ namespace GuiQin.Net
         static RoleState NewRole(string id, string name, string cls)
         {
             var st = GameData.Raw["start"];
-            return new RoleState { id = id, name = name, cls = cls, lv = (int)st["lv"], map = (string)st["map"], x = -1f, y = -1f, coin = (int)st["coin"], bag = InventoryService.NewBag() };
+            return new RoleState { foxPending = true, id = id, name = name, cls = cls, lv = (int)st["lv"], map = (string)st["map"], x = -1f, y = -1f, coin = (int)st["coin"], bag = InventoryService.NewBag() };
         }
         static RoleBrief Brief(RoleState r) { return new RoleBrief { id = r.id, name = r.name, cls = r.cls, lv = r.lv, map = r.map }; }
 

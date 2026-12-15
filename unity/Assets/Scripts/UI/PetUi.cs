@@ -105,7 +105,8 @@ namespace GuiQin
             }
             // 右侧：当前选中的宠物（默认出战的那只）
             if (!owned.Contains(sel)) sel = act;
-            DrawMain(role, act);
+            if (act == null) T("完成主线「雨后无名」，与村长告别后，玄晶天狐将加入队伍。", 20, 150, 160, 480, 120, WebUi.Amber);
+            else DrawMain(role, act);
             if (!role.ssGift) Tone("领取神兽体验福利", 18, 14, 80 + owned.Count * 106 + 10, 112, 64, true, () => Do(PetCmd.Gift, null));
         }
 
@@ -204,7 +205,7 @@ namespace GuiQin
             var d = PetService.Dex(sel); int q = (int)d["q"]; bool owns = PetService.Owned(role, sel);
             T((string)d["name"] + "  <size=15><color=" + Hex(QColor(q)) + ">【" + (string)Quality(q)["name"] + "】</color></size>　" + Stars((int)Quality(q)["stars"], QColor(q)), 20, 140, dy, 518, 30, WebUi.Amber);
             T((string)d["kind"] + "\n" + (string)d["desc"], 15, 140, dy + 32, 518, 84);
-            string how = owns ? "<color=#8ff08a>已拥有</color>　" + (PetService.IsSs(sel) ? "可在左侧切换出战。" : "出生自带，一直跟随主人。") : "获得途径：" + (string)d["how"] + (PetService.IsSs(sel) ? "" : "（暂未开放）");
+            string how = owns ? "<color=#8ff08a>已拥有</color>　" + (PetService.IsSs(sel) ? "可在左侧切换出战。" : "完成「雨后无名」后同行。") : sel == "fox" ? "获得途径：完成主线「雨后无名」。" : "获得途径：" + (string)d["how"] + (PetService.IsSs(sel) ? "" : "（暂未开放）");
             T(how, 15, 140, dy + 118, 518, 44, WebUi.Light);
             T("已收集 " + ids.Count(i => PetService.Owned(role, i)) + " / " + ids.Count, 14, 140, dy + 164, 518, 24, WebUi.Muted);
         }

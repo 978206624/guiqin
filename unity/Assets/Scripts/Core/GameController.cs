@@ -356,6 +356,9 @@ namespace GuiQin
         {
             if (role == null || fox == null) return;
             string id = GuiQin.Pets.PetService.ActiveId(role); var dx = GuiQin.Pets.PetService.Dex(id);
+            fox.Hidden = dx == null;
+            fox.gameObject.SetActive(!fox.Hidden);
+            if (fox.Hidden) { fox.Tag.SetVisible(false); return; }
             string back = (string)dx["sprite"], front = dx["show"] != null && Art.Has((string)dx["show"]) ? (string)dx["show"] : back;
             var szF = Art.Size(front); var szB = Art.Size(back);
             float h = (dx["h"] != null ? (float)dx["h"] : 62f) * 0.8f;
@@ -717,6 +720,14 @@ namespace GuiQin
         {
             ApplyExperience(d.exp, d.lv);
             ApplyProgress(d.step, d.cnt, d.lv, d.levelUp);
+            if (d.foxJoined)
+            {
+                role.foxPending = false;
+                role.petOwn ??= new List<string>();
+                if (!role.petOwn.Contains("fox")) role.petOwn.Add("fox");
+                role.petAct = GuiQin.Pets.PetService.ActiveId(role);
+                ApplyPetLook();
+            }
             var pages = new List<string[]>(); if (b.first) pages.AddRange(b.accept); pages.AddRange(b.pages);
             ShowPages(pages, () => FinishBeat(b, d));
         }
@@ -735,6 +746,13 @@ namespace GuiQin
             if (d.done)
             {
                 pages.AddRange(b.outro);
+                if (d.foxJoined)
+                {
+                    pages.Add(new[] { "", "你刚迈出村口，一只白狐便衔着半截青绸，轻轻拽住你的衣角。" });
+                    pages.Add(new[] { "村长", "昨夜就是它叼着这截青绸来敲门，我才顺着它的脚印找到了你。" });
+                    pages.Add(new[] { "你", "原来是你救了我。走吧，这回咱们一起认路。" });
+                    pages.Add(new[] { "", role.petAct == "fox" ? "玄晶天狐加入队伍，已设为出战宠物。" : "玄晶天狐加入队伍，可在宠物面板切换出战。" });
+                }
                 var nx = Cur; if (nx != null && nx.first && !nx.IsTalk) pages.AddRange(nx.accept);        // 下一个任务不是“找人”：顺带播它的接取对白
                 toast.Show(d.levelUp ? "升到 " + role.lv + " 级！气血法力已回满" : "完成「" + b.title + "」：" + RewardText(d.exp, d.coin, d.items));
                 var _ = RefreshBag();
@@ -818,7 +836,7 @@ namespace GuiQin
         void OpenQuestDetails()
         {
             if (ModalOpen || dialog.Visible || battle != null || !entered) return;
-            modal.OpenQuest(Cur, role.step, role.cnt, QuestGo);
+            modal.OpenQuest(Cur, role.step, role.cnt, QuestGo, role.foxPending);
         }
 
         void QuestGo()

@@ -1665,7 +1665,7 @@ namespace GuiQin.Battle
                 if (end.levelUp) body.Append("\n升级！现在 " + end.lv + " 级，气血法力回满");
             }
             else if (end.result == "lose") body.Append("你被抬回了城里。\n找人歇一歇可以回满气血，等级不够就先打前面的敌人。");
-            else body.Append("你带着玄晶天狐退开了几步。");
+            else body.Append("你退开几步，脱离了战斗。");
             if (end.questDone) body.Append("\n任务完成：" + end.questTitle);
             if (!string.IsNullOrEmpty(end.note)) body.Append("\n" + end.note);
             body.Append("\n\n共 " + end.round + " 回合");

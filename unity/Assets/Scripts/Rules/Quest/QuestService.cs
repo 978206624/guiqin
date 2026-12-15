@@ -81,6 +81,16 @@ namespace GuiQin.Quest
             role.step++; role.cnt = 0; r.done = b.last;
             if (b.last)
             {
+                // 同一份角色快照原子保存进度与同伴。满包预检不通过时不会进入 Advance。
+                if (b.qid == "1000" && role.foxPending)
+                {
+                    bool deploy = GuiQin.Pets.PetService.ActiveId(role) == null;
+                    role.foxPending = false;
+                    role.petOwn ??= new List<string>();
+                    if (!role.petOwn.Contains("fox")) role.petOwn.Add("fox");
+                    if (deploy) role.petAct = "fox";
+                    r.foxJoined = true;
+                }
                 List<string> lost;
                 r.levelUp = Rewards.Grant(role, b.exp, b.coin, b.items, out lost);
                 r.exp = b.exp; r.coin = b.coin; r.items = new Dictionary<string, int>(b.items);

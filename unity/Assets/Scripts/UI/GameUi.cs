@@ -80,6 +80,7 @@ namespace GuiQin
     // 左上角色状态与右上小地图沿用 HTML 舞台的位置。
     public class HudUi
     {
+        readonly RectTransform petPanel;
         readonly RectTransform root, town, hpFill, mpFill, petHpFill, petMpFill, expFill, miniLayer, miniDots, miniPlayer;
         const float MiniDiameter = 110f, MinMapScale = 0.09f;
         Vector2 miniSize, mapSize;
@@ -100,7 +101,7 @@ namespace GuiQin
             Ui.Anchor(root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             hudInput = root.gameObject.AddComponent<CanvasGroup>();
             var roleVitals = VitalsPanel("roleVitals", 95, 26);
-            var petVitals = VitalsPanel("petVitals", 275, 30);
+            var petVitals = petPanel = VitalsPanel("petVitals", 275, 30);
             name = Ui.Label("name", roleVitals, "", 14, WebUi.C("#ffe7b6"), TextAnchor.MiddleLeft);
             name.fontStyle = FontStyle.Bold;
             name.resizeTextForBestFit = true; name.resizeTextMinSize = 10; name.resizeTextMaxSize = 14;
@@ -316,6 +317,9 @@ namespace GuiQin
             name.text = role.name;
             petLevel.text = role.lv.ToString();
             string petId = PetService.ActiveId(role);
+            petPanel.gameObject.SetActive(petId != null);
+            petFace.enabled = petId != null && petFace.sprite != null;
+            petLevel.text = petId == null ? "?" : role.lv.ToString();
             var petStats = PetService.Stats(role, petId);
             // 地图显示已存档的法力，战斗中由服务端快照和回合事件刷新。
             SetPetVitals(petStats.maxHp, petStats.maxHp, PetService.CurrentMana(role, petId), petStats.maxMp);

@@ -222,7 +222,7 @@ internal sealed partial class GameGateway(GameStore store, string rulesVersion)
         var start = GameData.Raw["start"];
         var role = new RoleState
         {
-            id = Guid.NewGuid().ToString("N"), name = name, cls = request.cls, map = (string)start["map"],
+            foxPending = true, id = Guid.NewGuid().ToString("N"), name = name, cls = request.cls, map = (string)start["map"],
             lv = (int)start["lv"], coin = (int)start["coin"], bag = InventoryService.NewBag()
         };
         TrainService.EnsureSkl(role);

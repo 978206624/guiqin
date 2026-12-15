@@ -10,6 +10,7 @@ namespace GuiQin.Quest
     {
         public bool ok; public string msg;
         public int step, cnt, lv, exp, coin;
+        public bool foxJoined;
         public bool levelUp, done;                                   // done：这一拍是任务的最后一拍
         public Dictionary<string, int> items = new Dictionary<string, int>();
     }

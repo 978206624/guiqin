@@ -20,7 +20,7 @@ namespace GuiQin
         }
 
         // 复用弹窗遮罩和输入拦截，任务长文、奖励可滚动，底部操作区始终可见。
-        public void OpenQuest(Beat quest, int step, int count, Action go)
+        public void OpenQuest(Beat quest, int step, int count, Action go, bool foxPending = false)
         {
             ClearQuest();
             box.gameObject.SetActive(false);
@@ -96,6 +96,7 @@ namespace GuiQin
             }
 
             var rewards = QuestRewards(quest, step);
+            if (foxPending && quest?.qid == "1000") rewards.Add(("b_fox", "玄晶天狐"));
             if (rewards.Count > 0)
             {
                 y += 20;

@@ -81,18 +81,22 @@ namespace GuiQin.Battle
             units.Add(me);
 
             // 我方：出战宠物（灵狐或已拥有的神兽）；属性和亲密度加成走 PetService，和宠物面板显示的一致
-            string pid = GuiQin.Pets.PetService.ActiveId(role); var dx = D["petDex"][pid]; var pst = GuiQin.Pets.PetService.Stats(role, pid);
-            int pHp = pst.maxHp;
-            var pet = new BUnit
+            string pid = GuiQin.Pets.PetService.ActiveId(role);
+            if (pid != null)
             {
-                Id = nextId++, Side = "ally", Row = "pet", Name = (string)dx["name"], Sprite = (string)dx["sprite"], H = F(dx["h"], 62f),
-                Ai = dx["ai"] != null ? (string)dx["ai"] : "fox", MagicAtk = dx["mag"] != null && (bool)dx["mag"],
-                MaxHp = pHp, Hp = pHp, MaxMp = pst.maxMp, Mp = GuiQin.Pets.PetService.CurrentMana(role, pid), Atk = pst.atk, Matk = pst.matk, Def = pst.def, Mdef = pst.mdef, Spd = pst.spd, Crit = 10f, Dodge = 3f
-            };
-            pet.Flip = FlipSprite(pet.Sprite, false);
-            if (dx["act"] != null) pet.Kit = dx["act"].Select(a => new KeyValuePair<string, float>((string)a[0], (float)a[1])).ToList();
-            if (dx["pas"] != null) pet.Pas = dx["pas"].ToObject<PasDef>();
-            units.Add(pet);
+                var dx = D["petDex"][pid]; var pst = GuiQin.Pets.PetService.Stats(role, pid);
+                int pHp = pst.maxHp;
+                var pet = new BUnit
+                {
+                    Id = nextId++, Side = "ally", Row = "pet", Name = (string)dx["name"], Sprite = (string)dx["sprite"], H = F(dx["h"], 62f),
+                    Ai = dx["ai"] != null ? (string)dx["ai"] : "fox", MagicAtk = dx["mag"] != null && (bool)dx["mag"],
+                    MaxHp = pHp, Hp = pHp, MaxMp = pst.maxMp, Mp = GuiQin.Pets.PetService.CurrentMana(role, pid), Atk = pst.atk, Matk = pst.matk, Def = pst.def, Mdef = pst.mdef, Spd = pst.spd, Crit = 10f, Dodge = 3f
+                };
+                pet.Flip = FlipSprite(pet.Sprite, false);
+                if (dx["act"] != null) pet.Kit = dx["act"].Select(a => new KeyValuePair<string, float>((string)a[0], (float)a[1])).ToList();
+                if (dx["pas"] != null) pet.Pas = dx["pas"].ToObject<PasDef>();
+                units.Add(pet);
+            }
 
             var eng = new BattleEngine(units, Skills, GameData.ItemNames, seed);
             // 主角可用技能：门派职业用自己的技能表，新手用通用表；等级不够的不能用
