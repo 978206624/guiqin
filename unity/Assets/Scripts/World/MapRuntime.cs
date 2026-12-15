@@ -132,6 +132,46 @@ namespace GuiQin
             return true;
         }
 
+        // 同一寻路格内仍可能存在窄障碍或多个掩码像素。按所有边界切段，
+        // 每段内部判定恒定；不能只查端点，也不能沿用长路径每 6 像素的抽样。
+        bool ClearShortStep(Vector2 a, Vector2 b)
+        {
+            if (!Inside(a) || !Inside(b)) return false;
+            float dx = b.x - a.x, dy = b.y - a.y;
+            var cuts = new List<float> { 0f, 1f };
+            void AddEdges(List<Vector2[]> polys)
+            {
+                foreach (var poly in polys)
+                    for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+                    {
+                        var p = poly[j]; var q = poly[i];
+                        float ex = q.x - p.x, ey = q.y - p.y;
+                        float det = dx * ey - dy * ex;
+                        if (det == 0f) continue;
+                        float t = ((p.x - a.x) * ey - (p.y - a.y) * ex) / det;
+                        float u = ((p.x - a.x) * dy - (p.y - a.y) * dx) / det;
+                        if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.Add(t);
+                    }
+            }
+            AddEdges(Blocks); AddEdges(Opens);
+            if (mask == null) AddEdges(Walk);
+            else
+            {
+                float unit = Sc * mask.cell;
+                void AddLines(float from, float to)
+                {
+                    int lo = Mathf.FloorToInt(Math.Min(from, to) / unit);
+                    int hi = Mathf.FloorToInt(Math.Max(from, to) / unit);
+                    for (int k = lo + 1; k <= hi; k++) cuts.Add((k * unit - from) / (to - from));
+                }
+                AddLines(a.x, b.x); AddLines(a.y, b.y);
+            }
+            cuts.Sort();
+            for (int i = 1; i < cuts.Count; i++)
+                if (!Inside(Vector2.Lerp(a, b, (cuts[i-1] + cuts[i]) * .5f))) return false;
+            return true;
+        }
+
         // ---- 最小堆 ----
         struct HeapItem { public float f; public int i; }
         static void Push(List<HeapItem> h, float f, int i)
@@ -163,6 +203,12 @@ namespace GuiQin
             int sx, sy, gx, gy;
             if (!NearestCell(origin, out sx, out sy) || !NearestCell(target, out gx, out gy)) return null;
             int W0 = Gw, N = Gw * Gh, si = sy * W0 + sx, gi = gy * W0 + gx;
+            if (si == gi)
+            {
+                // 起点和终点共用格子时，下面的路径重建只有一个点，删除起点会把终点一起删掉。
+                if (Vector2.Distance(origin, target) == 0f) return new List<Vector2>();
+                return ClearShortStep(origin, target) ? new List<Vector2> { target } : null;
+            }
             var cost = new float[N]; for (int i = 0; i < N; i++) cost[i] = 1e9f;
             var prev = new int[N]; for (int i = 0; i < N; i++) prev[i] = -1;
             var closed = new bool[N];

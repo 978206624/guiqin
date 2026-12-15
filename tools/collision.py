@@ -49,9 +49,18 @@ def read_roads(name):
     b = re.search(r"\n    \w+: \{", seg[10:]); seg = seg[:b.start() + 10] if b else seg
     return [(int(r), eval(p)) for r, p in re.findall(r"\{ r: (\d+), pts: (\[\[.*?\]\]) \}", seg)]
 
-def pack(m):
+# 汉中郡：石板路在颜色分割后断开。仅在最终格网上连通三个窄口；
+# 坐标为左闭右开数据坐标，不扩大到整条路或覆盖其他地图。
+T_LINKS = ((96, 1312, 148, 1324), (336, 1140, 368, 1156), (2720, 1244, 2780, 1256))
+
+def open_links(small, links):
+    for left, top, right, bottom in links:
+        small[top // CELL:bottom // CELL, left // CELL:right // CELL] = 1
+
+def pack(m, links=()):
     h, w = m.shape; small = cv2.resize(m, (w // CELL, h // CELL), interpolation=cv2.INTER_AREA)
     small = (small >= 128).astype(np.uint8)
+    open_links(small, links)
     bits = np.packbits(small.reshape(-1))
     return dict(cell=CELL, w=small.shape[1], h=small.shape[0], bits=base64.b64encode(bits.tobytes()).decode()), small
 
@@ -93,6 +102,6 @@ def town():
 if __name__ == '__main__':
     out = {}
     for name, fn in (('village', village), ('town', town)):
-        img, m = fn(); out[name], small = pack(m)
+        img, m = fn(); out[name], small = pack(m, T_LINKS if name == 'town' else ())
         preview(img, m, f'{PREV}/collision_{name}.png'); print(name, small.shape, int(small.sum()), 'cells walkable')
     open(R + '/js/masks.js', 'w').write('// 碰撞位图（tools/collision.py 生成）。每格 cell 个数据单位，按行从左到右，1 = 能走；bits 是 base64 的位串。\nwindow.MASKS = ' + json.dumps(out) + ';\n')

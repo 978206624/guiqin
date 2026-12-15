@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../server/GuiQin.Rules/GuiQin.Rules.csproj" />
+    <Compile Include="../../unity/Assets/Scripts/World/MapRuntime.cs" Link="MapRuntime.cs" />
+    <None Include="../../unity/Assets/Resources/GuiQin/Data/*.json" Link="Data/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
