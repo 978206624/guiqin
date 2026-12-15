@@ -134,7 +134,7 @@ namespace GuiQin.Battle
             if (v.row == "pet" && GameData.Assets.pet != null && GameData.Assets.pet.TryGetValue(v.sprite, out pm))
             {
                 var pa = PetAnim.Create(pm, v.h);
-                if (pa != null) { u.Pa = pa; u.Body.sprite = pa.Frame((int)pm.seq["idle"][0][0]); u.BodyT.localScale = new Vector3((v.flip ? -1f : 1f) * pa.K, pa.K, 1f); }
+                if (pa != null) { u.Pa = pa; u.Body.sprite = pa.HasCustomIdle ? pa.IdleSprite(0f) : pa.Frame((int)pm.seq["idle"][0][0]); u.BodyT.localScale = new Vector3((v.flip ? -1f : 1f) * pa.K, pa.K, 1f); }
             }
             // 名牌 + 血条 + 状态
             var lab = Ui.Rect("lab_" + v.id, labels.transform); lab.sizeDelta = new Vector2(120, 50); lab.pivot = new Vector2(0.5f, 0f); u.Label = lab;
@@ -1609,8 +1609,8 @@ namespace GuiQin.Battle
                 }
                 if (Time.time >= u.HoldUntil)
                 {
-                    if (u.Pa != null && !u.Pa.Playing) u.Body.sprite = u.Pa.IdleSprite(dt);
-                    float bob = u.Alive ? Mathf.Sin(Time.time * 2.2f + u.Phase) * 0.012f : 0f;
+                    if (u.Pa != null && !u.Pa.Playing && (u.Alive || !u.Pa.HasCustomIdle)) u.Body.sprite = u.Pa.IdleSprite(dt);
+                    float bob = u.Alive && !(u.Pa?.HasCustomIdle ?? false) ? Mathf.Sin(Time.time * 2.2f + u.Phase) * 0.012f : 0f;
                     var ls = u.BodyT.localScale; u.BodyT.localScale = new Vector3(ls.x, Mathf.Sign(ls.y) * Mathf.Abs(ls.x) * (1f + bob), 1f);
                 }
                 if (u.Label.gameObject.activeSelf)

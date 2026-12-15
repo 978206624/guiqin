@@ -8,6 +8,27 @@ namespace GuiQin.Battle
     public class PetAnim
     {
         public PetMeta M; public Sprite[] Frames; public bool Playing; public int Gen; public float K;
+        // 独立待机，不改原图集编号、攻击/受击帧和技能释放点。
+        static Sprite[] foxLoop;
+        Sprite[] customIdle;
+        public bool HasCustomIdle => customIdle != null;
+        static Sprite[] FoxIdle(PetMeta m)
+        {
+            if (foxLoop != null) return foxLoop;
+            var texture = Resources.Load<Texture2D>("GuiQin/Art/idle_bs20");
+            if (texture == null || texture.width != 1984 || texture.height != 1632) return null;
+            // tools/fox_idle.py：原图 639×345，横向裁去左侧 111 像素，保留 416。
+            float ppu = 240f * 639f / 416f * Art.PX / m.cw;
+            var pivot = new Vector2((639f * m.ox / m.cw - 111f) / 416f, m.by / m.ch);
+            var loop = new Sprite[64];
+            for (int i = 0; i < loop.Length; ++i)
+            {
+                var rect = new Rect(i % 8 * 248 + 4, (7 - i / 8) * 204 + 3, 240, 199);
+                loop[i] = Sprite.Create(texture, rect, pivot, ppu, 0, SpriteMeshType.FullRect);
+            }
+            return foxLoop = loop;
+        }
+
         float idleT; int idleI;
         static readonly Dictionary<string, Sprite[]> petCache = new Dictionary<string, Sprite[]>(), pfxCache = new Dictionary<string, Sprite[]>();
 
@@ -17,7 +38,7 @@ namespace GuiQin.Battle
             Sprite[] fr;
             if (!petCache.TryGetValue(m.sheet, out fr)) { fr = Cut(m); petCache[m.sheet] = fr; }
             if (fr == null) return null;
-            return new PetAnim { M = m, Frames = fr, K = unitH / m.H };
+            return new PetAnim { M = m, Frames = fr, K = unitH / m.H, customIdle = m.sheet == "bp_ss_bs20" ? FoxIdle(m) : null };
         }
 
         // 切格子：图片左上角是第 0 格，往右、往下数；Unity 的 Rect 原点在左下，所以行号要翻一下
@@ -63,6 +84,11 @@ namespace GuiQin.Battle
 
         public Sprite IdleSprite(float dt)
         {
+            if (customIdle != null)
+            {
+                idleT = (idleT + dt) % (customIdle.Length * .05f);
+                return customIdle[Mathf.Min((int)(idleT / .05f), customIdle.Length - 1)];
+            }
             var seq = M.seq["idle"]; idleT += dt;
             if (idleI >= seq.Count) idleI = 0;
             if (idleT >= seq[idleI][1] / 1000f) { idleT = 0f; idleI = (idleI + 1) % seq.Count; }
