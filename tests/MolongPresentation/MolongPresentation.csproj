@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../server/GuiQin.Rules/GuiQin.Rules.csproj" />
+    <Compile Include="../../unity/Assets/Scripts/Battle/MolongSequence.cs" Link="MolongSequence.cs" />
+  </ItemGroup>
+</Project>

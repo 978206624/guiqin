@@ -31,6 +31,7 @@ namespace GuiQin.Battle
             public Sprite[] FrontPose;             // 敌方道家正侧面四帧，首帧兼作待机
             public PetAnim Pa;                       // 神兽逐帧动画（有图集的单位才有）
             public bool? KangFlip;
+            public MolongCastState MolongCast;
         }
         class Fl { public Text T; public Vector3 World; public float Age, Life; }
 
@@ -432,8 +433,11 @@ namespace GuiQin.Battle
             bool foxfire = false, kang = false;
             float kangSide = 1f;
             float groupScale = 0f;
-            foreach (var e in evs)
+            BU molongVictim = null;
+            for (int eventIndex = 0; eventIndex < evs.Count; eventIndex++)
             {
+                var e = evs[eventIndex];
+                if (e.t == "round" || e.t == "defend" || e.t == "stun" || e.t == "flee") molongVictim = null;
                 if (away && (e.t == "round" || e.t == "act" || e.t == "stun" || e.t == "defend" || e.t == "flee"))
                 { yield return Move(actor, actor.Home, 0.18f); away = false; yield return new WaitForSeconds(0.08f); }
                 var u = U(e.u);
@@ -443,7 +447,7 @@ namespace GuiQin.Battle
                     case "round": break;
                     case "act":
                         {
-                            actor = u; var s = SkillOf(e.skill);
+                            actor = u; molongVictim = null; ResetMolongPose(u); var s = SkillOf(e.skill);
                             attackTargets = null; groupScale = 0f; moFx = null;
                             var t0 = e.ts != null && e.ts.Length > 0 ? U(e.ts[0]) : null;
                             bool offensive = t0 != null && u != null && t0.V.side != u.V.side;
@@ -455,6 +459,13 @@ namespace GuiQin.Battle
                             string pseq = u != null && t0 != null ? PetSeqFor(u, e.skill) : null;
                             foxfire = e.skill == "foxfire";
                             kang = offensive && e.skill == "ss_kl" && u.V.row == "pet" && u.V.sprite == "b_ss_1227" && u.Pa?.M.sheet == "bp_ss_1227" && LoadKang();
+                            if (offensive && t0.Alive && IsMolongCast(u, e.skill) && LoadMolong())
+                            {
+                                bool expected = MolongSequence.HasConfirmedHit(evs, eventIndex, u.V.id, t0.V.id);
+                                molongVictim = expected ? t0 : null;
+                                yield return MolongCast(u, t0, expected);
+                                break;
+                            }
                             if (kang)
                             {
                                 attackTargets = new List<BU>();
@@ -553,6 +564,19 @@ namespace GuiQin.Battle
                         if (u != null)
                         {
                             bool targeted = attackTargets != null && attackTargets.Contains(u);
+                            bool molongHit = molongVictim == u && e.skill == MolongSequence.Skill &&
+                                e.v > 0 && u.Alive && IsMolongCast(actor, e.skill);
+                            molongVictim = null;
+                            if (molongHit)
+                            {
+                                StartCoroutine(MolongStormVisual(u));
+                                yield return new WaitForSeconds(MolongSequence.Leader);
+                                SetHp(u, e.hp);
+                                Float(u, (e.crit ? "暴击 " : "") + "-" + e.v,
+                                    e.crit ? "crit" : e.v >= u.MaxHp * 0.25f ? "big" : "");
+                                yield return MolongReaction(u, actor, e.crit);
+                                break;
+                            }
                             if (kang && targeted && e.skill == "ss_kl")
                             {
                                 SetHp(u, e.hp);
@@ -591,6 +615,7 @@ namespace GuiQin.Battle
                         break;
                     case "dot": if (u != null) { SetHp(u, e.hp); Float(u, string.IsNullOrEmpty(e.text) ? "-" + e.v : e.text + " -" + e.v, ""); yield return new WaitForSeconds(0.25f); } break;
                     case "heal":
+                        molongVictim = null;
                         if (u != null)
                         {
                             SetHp(u, e.hp); Float(u, "+" + e.v, "heal"); Burst(u, new Color(0.4f, 1f, 0.6f), 0.3f, 1f, 0.4f, true);
@@ -598,6 +623,7 @@ namespace GuiQin.Battle
                         }
                         break;
                     case "miss":
+                        molongVictim = null;
                         if (u != null)
                         {
                             Float(u, e.text, "miss"); StartCoroutine(Dodge(u, actor));
@@ -616,8 +642,10 @@ namespace GuiQin.Battle
                     case "revive": if (u != null) { u.Alive = true; u.Body.color = Color.white; u.Shadow.enabled = true; SetHp(u, e.hp); Float(u, "复活", "heal"); yield return new WaitForSeconds(0.4f); } break;
                     case "flee": Banner(e.text, 1.2f); yield return new WaitForSeconds(0.7f); break;
                     case "die":
+                        molongVictim = null;
                         if (u != null)
                         {
+                            ResetMolongPose(u);
                             u.Alive = false; u.Sts.Clear(); RefreshSt(u);
                             if (grouped) StartCoroutine(Fade(u)); else yield return Fade(u);
                         }
@@ -902,6 +930,7 @@ namespace GuiQin.Battle
         {
             var p = u.Pa; List<float[]> s;
             if (p == null || !p.M.seq.TryGetValue(name, out s)) { if (onRel != null) onRel(); yield break; }
+            ResetMolongPose(u);
             ResetKangFlip(u);
             int g = ++p.Gen; p.Playing = true;
             int rel = p.M.rel != null && p.M.rel.ContainsKey(name) ? p.M.rel[name] : -1;
