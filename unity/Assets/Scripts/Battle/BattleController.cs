@@ -549,7 +549,12 @@ namespace GuiQin.Battle
                             if (!hasImpact)
                                 Burst(u, e.crit ? new Color(1f, 0.8f, 0.3f) : Color.white, 0.2f, e.crit ? 1.3f : 0.8f, 0.25f, false);
                             Float(u, (e.crit ? "暴击 " : "") + "-" + e.v, e.crit ? "crit" : e.v >= u.MaxHp * 0.25f ? "big" : "");
-                            if (daoHit) StartCoroutine(DangmoRecoil(u, actor, e.crit));
+                            if (IsQinglongBasic(actor, e.skill))
+                            {
+                                // 小幅局部受击，不摇镜头、不改变全局时钟或回合间隔。
+                                StartCoroutine(Knock(u, actor, e.crit ? 8f : 5f));
+                            }
+                            else if (daoHit) StartCoroutine(DangmoRecoil(u, actor, e.crit));
                             else
                             {
                                 Shake(e.crit ? 0.09f : 0.04f, e.crit ? 0.34f : 0.22f);
@@ -1077,9 +1082,15 @@ namespace GuiQin.Battle
             if (hold > 0f && caster.Shadow != null) caster.Shadow.transform.localPosition = Vector3.zero;
         }
 
+        // ss_hit 是所有神兽共用的保底攻击，不按技能名全局替换。
+        static bool IsQinglongBasic(BU caster, string skill) =>
+            skill == "ss_hit" && caster?.V?.row == "pet" && caster.V.sprite == "b_ss_1227";
+
         // 返回结算伤害前的演出延时（秒）。狐焰从目标脚下腾起。
         float PetFx(BU u, string skill, BU t)
         {
+            // PetPlay 已到原攻击动作的释放帧。不要在结果事件之前预播飞弹或命中。
+            if (IsQinglongBasic(u, skill)) return 0f;
             petCues.TryGetValue(skill ?? "", out var cue);
             if (u == t)
             {
@@ -1147,6 +1158,11 @@ namespace GuiQin.Battle
         // 等服务器确认目标实际受到伤害再播命中，闪避、抵挡和吸收走各自的反馈。
         bool PlayPetImpact(BU caster, BU target, string skill, bool critical)
         {
+            if (IsQinglongBasic(caster, skill))
+            {
+                StartCoroutine(PetHitSparks(caster, target, PetStaging.Basic, new Color(1f, 0.72f, 0.33f), critical, compact: true));
+                return true;
+            }
             if (caster?.Pa == null || !petCues.TryGetValue(skill ?? "", out var cue)) return false;
             var stage = skill == "ss_dy" ? PetStaging.Fireball : skill == "ss_sl_bw" ? PetStaging.DragonWave : cue.Stage;
             StartCoroutine(PetHitSparks(caster, target, stage, cue.Color, critical));
@@ -1154,19 +1170,20 @@ namespace GuiQin.Battle
             return true;
         }
 
-        IEnumerator PetHitSparks(BU caster, BU target, PetStaging stage, Color tint, bool critical)
+        IEnumerator PetHitSparks(BU caster, BU target, PetStaging stage, Color tint, bool critical, bool compact = false)
         {
             Vector2 center = target.Pos + target.Off - Vector2.up * (target.H * 0.48f);
             Vector2 aim = center - (caster.Pos + caster.Off - Vector2.up * (caster.H * 0.55f));
             float bearing = Mathf.Atan2(aim.y, aim.x);
             float radius = Mathf.Clamp(target.H * (critical ? 0.73f : 0.57f), 48f, 105f);
+            if (compact) radius = Mathf.Clamp(radius * 0.38f, 18f, 32f);
             bool radial = stage == PetStaging.DragonWave || stage == PetStaging.Orbit;
             bool embers = stage == PetStaging.Fireball, shards = stage == PetStaging.Swords || stage == PetStaging.Spear;
-            int count = radial ? 8 : embers ? 7 : shards ? 6 : 4;
+            int count = compact ? 3 : radial ? 8 : embers ? 7 : shards ? 6 : 4;
             var pieces = new SpriteRenderer[count];
             var flash = SoulSprite(radial ? Art.RingSprite() : Art.Dot());
             for (int i = 0; i < count; i++) pieces[i] = SoulSprite(Art.Dot());
-            const float duration = 0.34f;
+            float duration = compact ? 0.14f : 0.34f;
             for (float t = 0f; t < duration; t += Time.deltaTime)
             {
                 float p = t / duration, ease = 1f - (1f - p) * (1f - p);
