@@ -9,7 +9,8 @@ namespace GuiQin.Battle
     {
         public PetMeta M; public Sprite[] Frames; public bool Playing; public int Gen; public float K;
         // 独立待机，不改原图集编号、攻击/受击帧和技能释放点。
-        static Sprite[] foxLoop;
+        static Sprite[] foxLoop, dragonLoop;
+        float customIdleStep = .05f;
         Sprite[] customIdle;
         public bool HasCustomIdle => customIdle != null;
         static Sprite[] FoxIdle(PetMeta m)
@@ -29,6 +30,22 @@ namespace GuiQin.Battle
             return foxLoop = loop;
         }
 
+        static Sprite[] DragonIdle(PetMeta m)
+        {
+            if (dragonLoop != null) return dragonLoop;
+            var texture = Resources.Load<Texture2D>("GuiQin/Art/idle_ss_1227");
+            if (texture == null || texture.width != 1984 || texture.height != 1788) return null;
+            // tools/dragon_idle.py: source cell 522×448; crop x=69..453, add 16 px above.
+            // Same world scale and foot anchor as the stock battle atlas.
+            float ppu = 240f * 522f / 384f * Art.PX / m.cw;
+            var pivot = new Vector2((522f * m.ox / m.cw - 69f) / 384f, 448f * m.by / m.ch / 464f);
+            var loop = new Sprite[48];
+            for (int i = 0; i < loop.Length; ++i)
+                loop[i] = Sprite.Create(texture, new Rect(i % 8 * 248 + 4, (5 - i / 8) * 298 + 4, 240, 290),
+                                        pivot, ppu, 0, SpriteMeshType.FullRect);
+            return dragonLoop = loop;
+        }
+
         float idleT; int idleI;
         static readonly Dictionary<string, Sprite[]> petCache = new Dictionary<string, Sprite[]>(), pfxCache = new Dictionary<string, Sprite[]>();
 
@@ -38,7 +55,14 @@ namespace GuiQin.Battle
             Sprite[] fr;
             if (!petCache.TryGetValue(m.sheet, out fr)) { fr = Cut(m); petCache[m.sheet] = fr; }
             if (fr == null) return null;
-            return new PetAnim { M = m, Frames = fr, K = unitH / m.H, customIdle = m.sheet == "bp_ss_bs20" ? FoxIdle(m) : null };
+            var anim = new PetAnim { M = m, Frames = fr, K = unitH / m.H };
+            if (m.sheet == "bp_ss_bs20") anim.customIdle = FoxIdle(m);
+            else if (m.sheet == "bp_ss_1227")
+            {
+                anim.customIdle = DragonIdle(m);
+                anim.customIdleStep = .07f;
+            }
+            return anim;
         }
 
         // 切格子：图片左上角是第 0 格，往右、往下数；Unity 的 Rect 原点在左下，所以行号要翻一下
@@ -86,8 +110,8 @@ namespace GuiQin.Battle
         {
             if (customIdle != null)
             {
-                idleT = (idleT + dt) % (customIdle.Length * .05f);
-                return customIdle[Mathf.Min((int)(idleT / .05f), customIdle.Length - 1)];
+                idleT = (idleT + dt) % (customIdle.Length * customIdleStep);
+                return customIdle[Mathf.Min((int)(idleT / customIdleStep), customIdle.Length - 1)];
             }
             var seq = M.seq["idle"]; idleT += dt;
             if (idleI >= seq.Count) idleI = 0;
