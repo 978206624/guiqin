@@ -21,6 +21,7 @@ namespace GuiQin.Battle
                 var rng = new Random(b.Seed ^ 0x5EEDB477);
                 role.bond++;                      // 亲密度：打赢一场 +1
                 int exp = 0, coin = 0;
+                var drops = new List<string>();
                 foreach (var id in b.Stage.enemies)
                 {
                     var e = GameData.Raw["enemies"][id];
@@ -28,9 +29,7 @@ namespace GuiQin.Battle
                     foreach (var d in e["drops"])
                     {
                         if (rng.NextDouble() >= (double)d[1]) continue;
-                        string k = (string)d[0];
-                        if (!new InventoryService(role).Give(k, 1)) { end.note = "背包已满，部分战利品丢失"; continue; }
-                        int n; end.items.TryGetValue(k, out n); end.items[k] = n + 1;
+                        drops.Add((string)d[0]);
                     }
                 }
                 end.exp = exp; end.coin = coin;
@@ -44,6 +43,14 @@ namespace GuiQin.Battle
                     end.levelUp |= done.levelUp;
                     if (done.done) { end.questDone = true; end.questTitle = beat.title; end.exp += done.exp; end.coin += done.coin; foreach (var kv in done.items) { int n; end.items.TryGetValue(kv.Key, out n); end.items[kv.Key] = n + kv.Value; } }
                 }
+                // 任务奖励先入包，随机掉落仍按原次序和种子发放，不能抢走最后一个任务格。
+                var inventory = new InventoryService(role);
+                foreach (string id in drops)
+                {
+                    if (!inventory.Give(id, 1)) { end.note = "背包已满，部分战利品丢失"; continue; }
+                    int n; end.items.TryGetValue(id, out n); end.items[id] = n + 1;
+                }
+                if (!string.IsNullOrEmpty(done?.msg)) end.note = (end.note != null ? end.note + "　" : "") + done.msg;
                 if (killLine != null) end.note = (end.note != null ? end.note + "　" : "") + killLine;
                 if (b.Stage.tower && b.Stage.n > role.tower) { role.tower = b.Stage.n; end.note = (end.note != null ? end.note + "　" : "") + (b.Stage.n % 10 == 0 ? "本层首领已破，可以找塔内传送师上楼" : "玄兵塔进度 " + b.Stage.n + "/70"); }
                 end.step = role.step; end.cnt = role.cnt; end.tower = role.tower;

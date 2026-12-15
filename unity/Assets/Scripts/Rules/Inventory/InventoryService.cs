@@ -213,7 +213,16 @@ namespace GuiQin.Inventory
             return add;
         }
 
-        // 战斗掉落 / 任务奖励入包：满了装不下的丢弃（真服务器应走邮件）
+        // 和 Give 一样，同一物品可叠加；只计算新增的种类。此检查不修改背包。
+        public int MissingSlots(Dictionary<string, int> items)
+        {
+            int needed = 0;
+            foreach (var kv in items)
+                if (kv.Value > 0 && !Bag.items.ContainsKey(kv.Key)) needed++;
+            return Math.Max(0, needed - Math.Max(0, Bag.cap - Bag.items.Count));
+        }
+
+        // 单种物品整批入包；容量不足时返回 false。
         public bool Give(string id, int n)
         {
             if (Item(id) == null || n <= 0) return false;

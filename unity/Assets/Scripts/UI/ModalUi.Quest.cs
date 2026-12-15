@@ -84,7 +84,7 @@ namespace GuiQin
             WebUi.At(header, pad, 24, inner, y);
             section = content;
             y = 0;
-            string summary = quest == null ? "当前没有可追踪的主线任务。" : quest.summary;
+            string summary = quest == null ? StoryBeats.EndMessage : quest.summary;
             if (!string.IsNullOrEmpty(summary))
                 y += Label("summary", summary, 23, WebUi.Text, 0, inner, 36, spacing: 1.22f) + 16;
             if (quest != null)

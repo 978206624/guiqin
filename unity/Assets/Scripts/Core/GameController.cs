@@ -548,7 +548,11 @@ namespace GuiQin
                 if (!ok) c = n.Pos;
             }
             if (Vector2.Distance(c, player.Pos) < 8f) { Arrive(); return; }
-            if (!MoveTo(c, true, markMapRoute)) Arrive();
+            if (!MoveTo(c, true, markMapRoute))
+            {
+                if (Vector2.Distance(n.Pos, player.Pos) < 150f) Arrive();
+                else { Stop(); toast.Show("无法到达目标，请换个位置重试"); }
+            }
         }
 
         void Stop()
@@ -653,6 +657,7 @@ namespace GuiQin
                 var r = await net.QuestTalk(n.Id);
                 if (!r.Ok) { toast.Show(r.msg); return; }
                 if (r.data.ok) { OnQuestBeat(b, r.data); return; }
+                if (!string.IsNullOrEmpty(r.data.msg)) { toast.Show(r.data.msg); return; }
             }
             TalkIdle(n);
         }
@@ -777,22 +782,11 @@ namespace GuiQin
             var q = Cur; if (q == null || map == null) return null;
             if (q.IsSectGate) return list.Find(x => x.Kind == ActorKind.Npc &&
                 (x.Id == "dao_menzhu" || x.Id == "taixu_mo") && x.gameObject.activeSelf);
-            Actor a = q.IsTalk ? list.Find(x => x.Kind == ActorKind.Npc && x.Id == q.npc && x.gameObject.activeSelf) : list.Find(x => x.Sb == role.step);
-            return a != null || q.type == "talk" ? a : HopTo(q.map);
-        }
-
-        Actor HopTo(string target)
-        {
-            if (string.IsNullOrEmpty(target) || target == map.Id) return null;
-            var from = new Dictionary<string, string> { { map.Id, null } }; var queue = new Queue<string>(); queue.Enqueue(map.Id);
-            while (queue.Count > 0)
-            {
-                string m = queue.Dequeue();
-                if (m == target) { string c = m; while (from[c] != map.Id) c = from[c]; return list.Find(a => a.Kind == ActorKind.Portal && a.Portal.to == c); }
-                MapDef md; if (!GameData.Maps.TryGetValue(m, out md) || md.portals == null) continue;
-                foreach (var p in md.portals) if (!from.ContainsKey(p.to)) { from[p.to] = m; queue.Enqueue(p.to); }
-            }
-            return null;
+            if (q.map == map.Id)
+                return q.IsTalk ? list.Find(x => x.Kind == ActorKind.Npc && x.Id == q.npc && x.gameObject.activeSelf)
+                    : list.Find(x => x.Kind == ActorKind.Foe && x.Sb == role.step && x.gameObject.activeSelf);
+            var next = QuestRoute.NextPortal(q, map.Id);
+            return next == null ? null : list.Find(a => a.Kind == ActorKind.Portal && a.Portal.to == next);
         }
 
         void RefreshQuest()
@@ -800,7 +794,7 @@ namespace GuiQin
             if (role == null) return;
             RefreshHud();
             var q = Cur;
-            questUi.Set(q != null ? q.title : "江湖路远", q != null ? q.goal + (q.type == "kill" ? "（" + Mathf.Min(role.cnt, q.n) + "/" + q.n + "）" : "") : "第一章已完成，去各处历练升级吧", q != null ? q.chapter : "待续");
+            questUi.Set(q != null ? q.title : "江湖路远", q != null ? q.goal + (q.type == "kill" ? "（" + Mathf.Min(role.cnt, q.n) + "/" + q.n + "）" : "") : StoryBeats.EndMessage, q != null ? q.chapter : "待续");
             var tgt = QuestTarget();
             var marks = new QuestService(role).NpcMarkers(map.Id);
             foreach (var a in list)
@@ -832,32 +826,39 @@ namespace GuiQin
             if (ModalOpen || dialog.Visible || battle != null || !entered) return;
             var q = Cur; if (q == null || map == null) return;
             SetWander(false);
-            void Approach(Actor target)
+            Stop();
+            void Approach()
             {
-                if (target == null) { Stop(); toast.Show("找不到任务人物"); return; }
-                GoTalk(target); toast.Show("自动寻路：" + target.DisplayName);
+                var target = QuestTarget();
+                if (target == null)
+                {
+                    toast.Show(!QuestRoute.Direct(q) && q.map != map.Id ? "此处没有通往任务地点的路线" : "未找到当前任务目标");
+                    return;
+                }
+                GoTalk(target, true);
+                if (player.Moving && talkTarget == target) toast.Show("自动寻路：" + target.DisplayName);
             }
             void TravelToNpc(string dest)
             {
+                if (Cur != q || !entered || map == null || battle != null || dialog.Visible || ModalOpen) return;
                 if (string.IsNullOrEmpty(dest) || !GameData.Maps.ContainsKey(dest))
-                { Stop(); toast.Show("找不到任务地点"); return; }
+                { toast.Show("找不到任务地点"); return; }
+                if (dest == map.Id) { Approach(); return; }
                 GoWorld(dest, onArrival: () =>
                 {
                     // 切图后再找新场景中的人物，等待期间任务改变则不继续走。
-                    if (Cur == q && battle == null && !dialog.Visible && !ModalOpen) Approach(QuestTarget());
+                    if (Cur == q && battle == null && !dialog.Visible && !ModalOpen) Approach();
                 });
             }
-            if (q.type == "talk" && q.map != map.Id) { TravelToNpc(q.map); return; }
-            var t = QuestTarget();
-            if (t == null && q.IsSectGate)
+            // 即使正站在某派驻地，也不替玩家决定要拜入哪一派。
+            if (q.IsSectGate)
             {
                 modal.Open(q.title, q.summary,
                     new ModalUi.Btn("去太虚之林·道家", () => TravelToNpc("taixuforest"), true),
                     new ModalUi.Btn("去太虚之峰·墨家", () => TravelToNpc("taixupeak")));
-                return;
             }
-            if (t == null && q.type != "talk") t = list.Find(a => a.Kind == ActorKind.Portal);
-            if (t != null || q.type == "talk") Approach(t);
+            else if (QuestRoute.Direct(q)) TravelToNpc(q.map);
+            else Approach();
         }
 
         // NPC 功能：商店 / 铁匠 / 休息 / 门派 / 玄兵塔。竞技场（要和别的玩家实时对战）、神兽使者、技能修炼还没做

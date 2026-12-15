@@ -46,6 +46,8 @@ internal static class Program
             return 1;
         }
         VerifySectStory();
+        VerifyQuestRoutes();
+        VerifyRewardCapacity();
         VerifyPetSurvivesOwner();
         Console.WriteLine("宠物续战：主角倒下后继续行动，宠物独力可获胜，全员倒下才判负。");
         VerifyPetManaAndPouch();
@@ -57,6 +59,100 @@ internal static class Program
         VerifySoulStrike();
         Console.WriteLine("宠物法力：旧档从零开始，药囊补蓝，施法扣蓝，换宠和下一场保留各自法力。");
         return 0;
+    }
+
+    static void VerifyRewardCapacity()
+    {
+        var role = new RoleState { id = "capacity", cls = "novice_f", lv = 20, bag = InventoryService.NewBag() };
+        var quest = new QuestService(role);
+        var inv = new InventoryService(role);
+        // 使用真实物品填充到基础容量，不改生产数据或格数。
+        role.bag.items.Clear();
+        inv.Give("hp_potion", 1);
+        foreach (var item in GameData.Raw["items"].Children<Newtonsoft.Json.Linq.JProperty>())
+        {
+            if (role.bag.items.Count == role.bag.cap) break;
+            if (item.Name != "cloth_armor" && item.Name != "peace_charm" && item.Name != "leather_armor" &&
+                item.Name != "ore" && item.Name != "hp_potion") inv.Give(item.Name, 1);
+        }
+        if (role.bag.items.Count != role.bag.cap) throw new InvalidOperationException("未构造满背包。");
+        var first = quest.Current;
+        int coins = role.coin;
+        var denied = quest.Talk(first.npc);
+        if (denied.ok || denied.msg == null || role.step != 0 || role.coin != coins || role.exp != 0 ||
+            inv.ItemCount("hp_potion") != 1 || denied.items.Count != 0)
+            throw new InvalidOperationException("满包交任务不得部分发奖或推进。");
+        void FreeOne() => inv.Take(role.bag.items.Keys.First(id => id != "hp_potion" && id != "cloth_armor"), 1);
+        FreeOne();
+        var paid = quest.Talk(first.npc);
+        if (!paid.done || role.step != 1 || inv.ItemCount("hp_potion") != 3 || inv.ItemCount("cloth_armor") != 1 ||
+            quest.Talk(first.npc).ok || role.coin != coins + first.coin || role.exp != first.exp)
+            throw new InvalidOperationException("腾一格后应叠加药品、发放护甲并且仅结算一次。");
+
+        while (quest.Current.qid != "1002" || !quest.Current.last) role.step++;
+        var stage = GameData.Stages["s_xinmo"];
+        if (quest.CheckStage(stage) == null || quest.CheckStage(GameData.Stages["dummy"]) != null)
+            throw new InvalidOperationException("满包仅应阻挡有物品奖励的收尾战。");
+        FreeOne();
+        if (quest.CheckStage(stage) != null) throw new InvalidOperationException("药品可叠加，仅需预留一格。");
+        var battle = BattleFactory.Create(role, stage, Seed);
+        // 末瓶药消耗会同时腾出一格；战利品和任务都含金创药，按实际入包数合并。
+        while (inv.ItemCount("hp_potion") > 0)
+            if (!inv.UseInBattle("hp_potion", out _, out _)) throw new InvalidOperationException("无法消耗药品。");
+        while (battle.Engine.Over == null && battle.Engine.Round < 100)
+            battle.Engine.RunRound(new BattleCmd { type = "skill", skill = "attack", target = 1 });
+        var end = BattleSettlement.Settle(role, battle);
+        if (!end.questDone || end.items["peace_charm"] != 1 || end.items["hp_potion"] != 3 ||
+            inv.ItemCount("peace_charm") != 1 || inv.ItemCount("hp_potion") != 3 ||
+            quest.OnWin(stage, out _, out _) != null || quest.CheckStage(stage) == null)
+            throw new InvalidOperationException("战利品与任务合并不正确或可重复领奖。");
+        role.sect = "dao";
+        while (quest.Current.qid != "1008") role.step++;
+        var worms = GameData.Stages["s_worm"];
+        if (quest.CheckStage(worms) != null) throw new InvalidOperationException("未达标清怪不应受限。");
+        role.cnt = quest.Current.n - worms.enemies.Count;
+        if (quest.CheckStage(worms) == null) throw new InvalidOperationException("清怪收尾战必须检查容量。");
+        // 韩信必掉金创药，任务发两块矿。只余一格时应留矿，不能让掉落抢占任务格。
+        while (quest.Current.qid != "1012") role.step++;
+        role.cnt = 0;
+        inv.Take("hp_potion", 3);
+        var boss = GameData.Stages["s_hanxin"];
+        if (quest.CheckStage(boss) != null) throw new InvalidOperationException("任务奖励还有一格可用。");
+        var duel = BattleFactory.Create(role, boss, Seed);
+        while (duel.Engine.Over == null && duel.Engine.Round < 100)
+            duel.Engine.RunRound(new BattleCmd { type = "skill", skill = "attack", target = 1 });
+        var final = BattleSettlement.Settle(role, duel);
+        if (!final.questDone || final.items.Count != 1 || final.items["ore"] != 2 || inv.ItemCount("ore") != 2 ||
+            inv.ItemCount("hp_potion") != 0 || string.IsNullOrEmpty(final.note))
+            throw new InvalidOperationException("满包应优先任务奖励，并准确报告随机掉落未入包。");
+        Console.WriteLine("满包奖励：对话重试、只发一次、叠加、战中用药、胜利合并、清怪末战通过。");
+    }
+
+    static void VerifyQuestRoutes()
+    {
+        var beats = new List<Beat>();
+        while (StoryBeats.At(beats.Count) is Beat next) beats.Add(next);
+        var talk = beats.First(b => b.type == "talk");
+        var spot = beats.First(b => b.qid == "1003" && b.type == "spot");
+        var fight = beats.First(b => b.qid == "1007" && b.type == "fight");
+        var kill = beats.First(b => b.qid == "1008" && b.type == "kill");
+        var gate = StoryBeats.Current(new RoleState { step = beats.IndexOf(fight) });
+        if (!gate.IsSectGate || !QuestRoute.Direct(gate) || !QuestRoute.Direct(talk) ||
+            QuestRoute.NextPortal(talk, "town") != null || QuestRoute.NextPortal(gate, "creek") != null)
+            throw new InvalidOperationException("对话和入门不应引导至普通传送阵。");
+        foreach (var origin in new[] { "taixuforest", "taixupeak" })
+            if (QuestRoute.NextPortal(fight, origin) != "town" || QuestRoute.NextPortal(fight, "town") != "wild")
+                throw new InvalidOperationException("入门后应经汉中郡前往城外·竹林。");
+        if (QuestRoute.NextPortal(spot, "outskirts") != "creek" ||
+            QuestRoute.NextPortal(kill, "pine") != "wild" ||
+            QuestRoute.NextPortal(kill, kill.map) != null ||
+            QuestRoute.NextPortal(fight, "tower1") != null ||
+            QuestRoute.NextPortal(new Beat { type = "spot", map = "taixupeak" }, "town") != null)
+            throw new InvalidOperationException("采集或战斗路线有误，同图和无路时不得误走其他传送阵。");
+        var finished = new RoleState { step = beats.Count, sect = "dao" };
+        if (StoryBeats.Current(finished) != null || !StoryBeats.EndMessage.Contains(beats.Last().chapter))
+            throw new InvalidOperationException("主线结束提示应引用最后一章。");
+        Console.WriteLine("主线导航：对话、两派入门、采集、战斗、击杀、无路和末章提示通过。");
     }
 
     static void VerifySectStory()

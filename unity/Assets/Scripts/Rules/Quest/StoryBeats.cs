@@ -19,6 +19,34 @@ namespace GuiQin.Quest
         public bool IsTalk { get { return type == "talk" || type == "spot"; } }
     }
 
+    // 只规划下一步，不传送、也不判定是否放行；进阵时仍由后端校验。
+    public static class QuestRoute
+    {
+        public static bool Direct(Beat q) => q != null && (q.type == "talk" || q.IsSectGate);
+
+        public static string NextPortal(Beat q, string here)
+        {
+            if (q == null || Direct(q) || string.IsNullOrEmpty(q.map) || q.map == here ||
+                string.IsNullOrEmpty(here) || !GameData.Maps.ContainsKey(q.map)) return null;
+            var seen = new HashSet<string> { here };
+            var queue = new Queue<(string map, string first)>();
+            queue.Enqueue((here, null));
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+                if (!GameData.Maps.TryGetValue(current.map, out var map) || map.portals == null) continue;
+                foreach (var p in map.portals)
+                {
+                    if (string.IsNullOrEmpty(p.to) || !seen.Add(p.to)) continue;
+                    string first = current.first ?? p.to;
+                    if (p.to == q.map) return first;
+                    queue.Enqueue((p.to, first));
+                }
+            }
+            return null;
+        }
+    }
+
     public static class StoryBeats
     {
         static List<Beat> all;
@@ -78,6 +106,10 @@ namespace GuiQin.Quest
         // 入门要求只盖在当前任务上，原存档的节拍序号保持有效。
         public static Beat Current(RoleState role) =>
             sectGate != null && role.step >= sectGateStep && string.IsNullOrEmpty(role.sect) ? sectGate : At(role.step);
+
+        public static string EndMessage => all != null && all.Count > 0
+            ? "已完成" + all[all.Count - 1].chapter + "，去各处历练升级吧"
+            : "当前没有可追踪的主线任务。";
 
         public static Beat At(int step) { return step >= 0 && step < all.Count ? all[step] : null; }
     }

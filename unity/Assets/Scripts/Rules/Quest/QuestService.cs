@@ -56,11 +56,20 @@ namespace GuiQin.Quest
             return gain;
         }
 
+        string RewardLock(Beat beat)
+        {
+            if (!beat.last || beat.items.Count == 0) return null;
+            int missing = new GuiQin.Inventory.InventoryService(role).MissingSlots(beat.items);
+            return missing == 0 ? null : "领取任务奖励还差 " + missing + " 格，请整理背包后重试。";
+        }
+
         // 找人对话 / 采集：只有当前这一拍的 npc 对得上才算
         public QuestTalkResp Talk(string npc)
         {
             var b = Current;
             if (b == null || !b.IsTalk || b.npc != npc) return new QuestTalkResp { ok = false, step = role.step, cnt = role.cnt };
+            string locked = RewardLock(b);
+            if (locked != null) return new QuestTalkResp { ok = false, msg = locked, step = role.step, cnt = role.cnt };
             var r = new QuestTalkResp { ok = true };
             Advance(b, r);
             return r;
@@ -75,7 +84,9 @@ namespace GuiQin.Quest
                 List<string> lost;
                 r.levelUp = Rewards.Grant(role, b.exp, b.coin, b.items, out lost);
                 r.exp = b.exp; r.coin = b.coin; r.items = new Dictionary<string, int>(b.items);
-                if (lost.Count > 0) r.msg = "背包已满，部分奖励丢失";
+                // 兼容预检前已开始的战斗或无效物品配置。结算绝不能显示未入包的物品。
+                foreach (string id in lost) r.items.Remove(id);
+                if (lost.Count > 0) r.msg = "部分任务奖励未能放入背包。";
             }
             int sectExp = EnsureSectLevel(role);
             if (sectExp > 0) { r.exp += sectExp; r.levelUp = true; }
@@ -90,6 +101,14 @@ namespace GuiQin.Quest
                 var b = Current;
                 if (b?.IsSectGate == true) return "请先完成「投师学艺」，拜入道家或墨家。";
                 if (b == null || (b.type != "fight" && b.type != "kill") || b.stage != st.id) return "现在还不是和他动手的时候";
+            }
+            // 收尾一战才预留任务物品格；普通练级、未达目标的清怪回合不受影响。
+            var beat = Current;
+            if (beat != null && beat.stage == st.id &&
+                (beat.type == "fight" || (beat.type == "kill" && role.cnt + st.enemies.Count >= beat.n)))
+            {
+                string locked = RewardLock(beat);
+                if (locked != null) return locked;
             }
             if (st.tower)
             {
